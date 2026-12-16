@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>食材標籤打印系統 v6（精細字體微調 + 緊湊留白 + 方格一按即印）</title>
+  <title>食材標籤打印系統 v1.0.5</title>
   <style>
     :root {
       --md-primary: #3b5ba9;
@@ -1214,8 +1214,8 @@
       <!-- Left: Search + Maker + Categories + POS Grid Cards -->
       <div>
         <div class="section-title">
-          <span>食材標籤打印系統</span>
-          <span id="topSyncBadge" class="sync-pill">本機資料庫（32 款）</span>
+          <span>食材標籤打印系統 <span class="badge" style="vertical-align:middle; font-size:12.5px;">v1.0.5</span></span>
+          <span id="topSyncBadge" class="sync-pill">v1.0.5・本機資料庫（32 款）</span>
         </div>
 
         <!-- Compact Search & Maker Row -->
@@ -4122,12 +4122,12 @@ function exportCsvTemplate() {
   state.ingredients.forEach(it => {
     rows.push(keys.map(k => `"${String(it[k] ?? '').replace(/"/g, '""')}"`).join(','));
   });
-  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v6.csv', 'text/csv;charset=utf-8;');
+  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v1.0.5.csv', 'text/csv;charset=utf-8;');
   showToast('已匯出含「一鍵列印分類」的 CSV 範本檔');
 }
 
 function exportJsonBackup() {
-  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v6.json', 'application/json');
+  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v1.0.5.json', 'application/json');
   showToast('已匯出 JSON 備份檔');
 }
 
