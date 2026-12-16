@@ -222,6 +222,9 @@ public class MainActivity extends Activity {
                     int paperWidthMm = obj.optInt("paperWidthMm", 58);
                     boolean rotate90 = obj.optBoolean("rotate90", true);
                     String fontSize = obj.optString("fontSize", "md");
+                    int fontSizePx = obj.optInt("fontSizePx", 0);
+                    boolean compactMargin = obj.optBoolean("compactMargin", true);
+                    int feedLines = obj.optInt("feedLines", 1);
                     boolean autoCut = obj.optBoolean("autoCut", true);
 
                     JSONArray methodsArr = obj.optJSONArray("methods");
@@ -250,7 +253,7 @@ public class MainActivity extends Activity {
 
                     String msg = ThermalPrinterEngine.printBatch(
                             ip, port, charset, paperWidthMm, rotate90,
-                            fontSize, useRaster, useTspl, autoCut, labels
+                            fontSize, fontSizePx, compactMargin, feedLines, useRaster, useTspl, autoCut, labels
                     );
                     notifyPrinterCallback(reqId, true, msg);
                 } catch (Exception e) {

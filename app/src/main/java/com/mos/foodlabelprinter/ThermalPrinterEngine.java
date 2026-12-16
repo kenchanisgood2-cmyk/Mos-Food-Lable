@@ -17,11 +17,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 原生 TCP Port 9100 熱敏出單列印引擎
- * 支援：
- * 1. ESC/POS 點陣圖防缺字模式（GS v 0，支援 90° 橫印與 0° 直印，完美印出繁體中文／香港粵語字）
- * 2. ESC/POS 純文字模式（Big5 / GBK / UTF-8 + ESC V 1 90° 橫印）
- * 3. TSPL 標籤機指令模式
+ * 原生 TCP Port 9100 熱敏出單列印引擎（v5 緊湊留白版）
+ * 修正上下留白過多問題：
+ * 1. 點陣圖模式依實際文字高度裁切，不再強制撐滿 384/576 點造成上下大留白
+ * 2. 90° 橫印時先將直向長條文字區塊繪製成緊湊高度，再旋轉 90° 並裁切白邊
+ * 3. 走紙行數預設改為 1 行（可於設定頁調整 0~4 行），不再預設走紙 4 行
  */
 public final class ThermalPrinterEngine {
 
@@ -48,6 +48,9 @@ public final class ThermalPrinterEngine {
             int paperWidthMm,
             boolean rotate90,
             String fontSize,
+            int fontSizePx,
+            boolean compactMargin,
+            int feedLines,
             boolean useRaster,
             boolean useTspl,
             boolean autoCut,
@@ -61,19 +64,20 @@ public final class ThermalPrinterEngine {
             throw new IllegalArgumentException("沒有要列印的標籤內容");
         }
 
+        int safeFeed = Math.max(0, Math.min(10, feedLines));
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
 
         if (useTspl && !useRaster) {
             for (List<String> lines : labels) {
-                payload.write(buildTsplLabel(lines, paperWidthMm, rotate90, charsetName));
+                payload.write(buildTsplLabel(lines, paperWidthMm, rotate90, compactMargin, charsetName));
             }
         } else if (useRaster) {
             for (List<String> lines : labels) {
-                payload.write(buildEscPosRasterLabel(lines, paperWidthMm, rotate90, fontSize, autoCut));
+                payload.write(buildEscPosRasterLabel(lines, paperWidthMm, rotate90, fontSize, fontSizePx, compactMargin, safeFeed, autoCut));
             }
         } else {
             for (List<String> lines : labels) {
-                payload.write(buildEscPosTextLabel(lines, charsetName, rotate90, autoCut));
+                payload.write(buildEscPosTextLabel(lines, charsetName, rotate90, compactMargin, safeFeed, autoCut));
             }
         }
 
@@ -98,17 +102,24 @@ public final class ThermalPrinterEngine {
         return StandardCharsets.UTF_8;
     }
 
-    /** ESC/POS 純文字模式 */
+    /** ESC/POS 純文字模式（緊湊行距與可調走紙行數） */
     private static byte[] buildEscPosTextLabel(
             List<String> lines,
             String charsetName,
             boolean rotate90,
+            boolean compactMargin,
+            int feedLines,
             boolean autoCut
     ) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Charset cs = resolveCharset(charsetName);
 
         out.write(new byte[]{0x1B, 0x40}); // ESC @ 初始化
+        if (compactMargin) {
+            out.write(new byte[]{0x1B, 0x33, 0x18}); // ESC 3 24: 緊湊行距
+        } else {
+            out.write(new byte[]{0x1B, 0x32}); // ESC 2: 預設行距
+        }
         if ("Big5".equalsIgnoreCase(charsetName) || "GBK".equalsIgnoreCase(charsetName)) {
             out.write(new byte[]{0x1C, 0x26}); // FS & 開啟中文雙位元組模式
         }
@@ -125,7 +136,10 @@ public final class ThermalPrinterEngine {
 
         out.write(new byte[]{0x1B, 0x45, 0x00});
         out.write(new byte[]{0x1B, 0x56, 0x00});
-        out.write(new byte[]{0x1B, 0x64, 0x04}); // 走紙 4 行
+        out.write(new byte[]{0x1B, 0x32});
+        if (feedLines > 0) {
+            out.write(new byte[]{0x1B, 0x64, (byte) feedLines});
+        }
         if (autoCut) {
             out.write(new byte[]{0x1D, 0x56, 0x42, 0x00}); // 半切紙
         }
@@ -137,39 +151,51 @@ public final class ThermalPrinterEngine {
             List<String> lines,
             int paperWidthMm,
             boolean rotate90,
+            boolean compactMargin,
             String charsetName
     ) throws Exception {
         Charset cs = resolveCharset(charsetName);
-        int heightMm = Math.max(30, paperWidthMm == 80 ? 50 : 40);
+        int lineStep = compactMargin ? 30 : 38;
+        int topMargin = compactMargin ? 8 : 20;
+        int heightMm = compactMargin ? 28 : Math.max(30, paperWidthMm == 80 ? 50 : 40);
         StringBuilder sb = new StringBuilder();
         sb.append("SIZE ").append(paperWidthMm).append(" mm,").append(heightMm).append(" mm\r\n");
-        sb.append("GAP 2 mm,0 mm\r\n");
+        sb.append("GAP 1 mm,0 mm\r\n");
         sb.append("DIRECTION 1\r\n");
         sb.append("CLS\r\n");
 
-        int y = 24;
+        int y = topMargin;
         for (String line : lines) {
             String safe = line.replace("\"", "'");
-            sb.append("TEXT 18,").append(y).append(",\"TSS24.BF2\",")
+            sb.append("TEXT 12,").append(y).append(",\"TSS24.BF2\",")
               .append(rotate90 ? "90" : "0").append(",1,1,\"")
               .append(safe).append("\"\r\n");
-            y += 38;
+            y += lineStep;
         }
         sb.append("PRINT 1,1\r\n");
         return sb.toString().getBytes(cs);
     }
 
-    /** ESC/POS 點陣圖防缺字模式（支援 90° 橫印完美對齊實物紙條，0 亂碼） */
+    /**
+     * ESC/POS 點陣圖防缺字模式（緊湊留白版）
+     * 修正原本因 rawHeight = max(paperDots, totalTextH) 導致上下空白過多的問題：
+     * 改為依實際文字內容高度（tightBlockH）建立畫布，旋轉 90° 後僅保留緊湊邊距。
+     */
     private static byte[] buildEscPosRasterLabel(
             List<String> lines,
             int paperWidthMm,
             boolean rotate90,
             String fontSize,
+            int fontSizePx,
+            boolean compactMargin,
+            int feedLines,
             boolean autoCut
     ) throws Exception {
         int paperDots = (paperWidthMm >= 80) ? 576 : 384;
         float textSizePx;
-        if ("sm".equalsIgnoreCase(fontSize)) {
+        if (fontSizePx > 0) {
+            textSizePx = Math.max(16f, Math.min(48f, (float) fontSizePx));
+        } else if ("sm".equalsIgnoreCase(fontSize)) {
             textSizePx = (paperWidthMm >= 80) ? 26f : 22f;
         } else if ("lg".equalsIgnoreCase(fontSize)) {
             textSizePx = (paperWidthMm >= 80) ? 38f : 32f;
@@ -183,27 +209,26 @@ public final class ThermalPrinterEngine {
         paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
 
         Paint.FontMetrics fm = paint.getFontMetrics();
-        float lineHeight = (fm.descent - fm.ascent) * 1.32f;
-        int pad = 16;
+        float lineSpacingMult = compactMargin ? 1.15f : 1.32f;
+        float lineHeight = (fm.descent - fm.ascent) * lineSpacingMult;
+        int pad = compactMargin ? 4 : 14;
 
         Bitmap finalBmp;
         if (rotate90) {
-            // 先橫向繪製文字區塊（高度 <= paperDots），再順時針旋轉 90°，即可印出與實物圖一致的直向長條！
-            float maxLineW = 260f;
+            float maxLineW = 120f;
             for (String line : lines) {
                 float w = paint.measureText(line);
                 if (w > maxLineW) maxLineW = w;
             }
-            int contentLen = Math.min(1100, (int) Math.ceil(maxLineW) + pad * 2);
-            int totalTextH = (int) Math.ceil(lines.size() * lineHeight) + pad * 2;
-            int rawHeight = Math.max(paperDots, totalTextH);
+            int contentLen = Math.min(1100, Math.max(80, (int) Math.ceil(maxLineW) + pad * 2));
+            // 關鍵修正：使用實際文字行數高度，而非強制撐高至 paperDots
+            int tightBlockH = Math.max(40, (int) Math.ceil(lines.size() * lineHeight) + pad * 2);
 
-            Bitmap rawBmp = Bitmap.createBitmap(contentLen, rawHeight, Bitmap.Config.ARGB_8888);
+            Bitmap rawBmp = Bitmap.createBitmap(contentLen, tightBlockH, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(rawBmp);
             canvas.drawColor(Color.WHITE);
 
-            // 將 4 行文字垂直置中於紙寬內
-            float startY = Math.max(pad, (rawHeight - (lines.size() * lineHeight)) / 2f) - fm.ascent;
+            float startY = pad - fm.ascent;
             for (int i = 0; i < lines.size(); i++) {
                 canvas.drawText(lines.get(i), pad, startY + i * lineHeight, paint);
             }
@@ -222,9 +247,8 @@ public final class ThermalPrinterEngine {
                 finalBmp = rotated;
             }
         } else {
-            // 0° 標準直印（自動依紙寬斷行）
             List<String> wrapped = new ArrayList<>();
-            float maxW = paperDots - pad * 2;
+            float maxW = Math.max(80f, paperDots - pad * 2);
             for (String line : lines) {
                 int start = 0;
                 while (start < line.length()) {
@@ -234,8 +258,8 @@ public final class ThermalPrinterEngine {
                     start += count;
                 }
             }
-            int bmpHeight = (int) Math.ceil(wrapped.size() * lineHeight) + pad * 2;
-            finalBmp = Bitmap.createBitmap(paperDots, Math.max(80, bmpHeight), Bitmap.Config.ARGB_8888);
+            int bmpHeight = Math.max(36, (int) Math.ceil(wrapped.size() * lineHeight) + pad * 2);
+            finalBmp = Bitmap.createBitmap(paperDots, bmpHeight, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(finalBmp);
             canvas.drawColor(Color.WHITE);
 
@@ -252,14 +276,15 @@ public final class ThermalPrinterEngine {
         writeBitmapAsEscPosBands(out, finalBmp);
         finalBmp.recycle();
 
-        out.write(new byte[]{0x1B, 0x64, 0x04}); // 走紙 4 行
+        if (feedLines > 0) {
+            out.write(new byte[]{0x1B, 0x64, (byte) feedLines});
+        }
         if (autoCut) {
             out.write(new byte[]{0x1D, 0x56, 0x42, 0x00}); // 半切紙
         }
         return out.toByteArray();
     }
 
-    /** 分段轉換為 GS v 0 點陣圖指令（每段 256 行，避免舊款機型緩衝區溢位） */
     private static void writeBitmapAsEscPosBands(ByteArrayOutputStream out, Bitmap bmp) {
         int width = bmp.getWidth();
         int height = bmp.getHeight();

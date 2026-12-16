@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>食材標籤打印系統 v4（方格一按即印 + 設定密碼鎖）</title>
+  <title>食材標籤打印系統 v6（精細字體微調 + 緊湊留白 + 方格一按即印）</title>
   <style>
     :root {
       --md-primary: #3b5ba9;
@@ -1560,14 +1560,43 @@
           </div>
         </div>
         <div class="field-box">
-          <span class="field-label">標籤字體大小</span>
+          <span class="field-label">標籤字體大小（精細微調）</span>
+          <div class="input-wrap" style="gap:6px; padding:4px 8px;">
+            <button type="button" class="paper-mini-btn" onclick="stepFontPx(-1)" style="font-size:15px; font-weight:800; padding:4px 9px;">A−</button>
+            <input id="cfgFontPxRange" type="range" min="18" max="44" step="1" value="27" oninput="onFontPxSlider(this.value)" style="padding:0; cursor:pointer;" />
+            <button type="button" class="paper-mini-btn" onclick="stepFontPx(1)" style="font-size:15px; font-weight:800; padding:4px 9px;">A+</button>
+            <span id="cfgFontPxBadge" style="min-width:44px; text-align:right; font-weight:800; font-size:13px; color:var(--md-primary);">27px</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chip-row" style="margin-bottom:12px;">
+        <span style="font-size:12.5px; font-weight:700; color:var(--md-text-muted); align-self:center;">字體快速預設：</span>
+        <button type="button" class="chip sub-chip" id="fpBtn20" onclick="setFontPxPreset(20)">極小 (20px)</button>
+        <button type="button" class="chip sub-chip" id="fpBtn24" onclick="setFontPxPreset(24)">偏小 (24px)</button>
+        <button type="button" class="chip sub-chip" id="fpBtn27" onclick="setFontPxPreset(27)">標準 (27px)</button>
+        <button type="button" class="chip sub-chip" id="fpBtn31" onclick="setFontPxPreset(31)">偏大 (31px)</button>
+        <button type="button" class="chip sub-chip" id="fpBtn36" onclick="setFontPxPreset(36)">特大 (36px)</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field-box">
+          <span class="field-label">切刀前走紙行數（控制底部留白，預設 1 行）</span>
           <div class="input-wrap">
-            <select id="cfgFontSize" onchange="savePrinterSettings()">
-              <option value="sm">小</option>
-              <option value="md">中（標準）</option>
-              <option value="lg">大（易讀）</option>
+            <select id="cfgFeedLines" onchange="savePrinterSettings()">
+              <option value="0">0 行（最緊湊，緊貼切刀）</option>
+              <option value="1">1 行（推薦，省紙不卡字）</option>
+              <option value="2">2 行（適中）</option>
+              <option value="4">4 行（寬鬆）</option>
             </select>
           </div>
+        </div>
+        <div class="switch-row" style="padding-top:4px;">
+          <div>
+            <div class="switch-label">緊湊上下／邊緣留白（推薦）</div>
+            <div class="switch-sub">減少標籤上下空白，有效節省熱敏紙張</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="cfgCompactMargin" onchange="savePrinterSettings()" /><span class="slider"></span></label>
         </div>
       </div>
 
@@ -1704,9 +1733,12 @@
         <button class="chip" id="szOrient0" onclick="updateSizeOpt('orientation', '0')">0° 直印</button>
         <button class="chip" id="szW58" onclick="updateSizeOpt('paperWidth', '58')">58mm 紙寬</button>
         <button class="chip" id="szW80" onclick="updateSizeOpt('paperWidth', '80')">80mm 紙寬</button>
-        <button class="chip" id="szFsm" onclick="updateSizeOpt('fontSize', 'sm')">字體：小</button>
-        <button class="chip" id="szFmd" onclick="updateSizeOpt('fontSize', 'md')">字體：中</button>
-        <button class="chip" id="szFlg" onclick="updateSizeOpt('fontSize', 'lg')">字體：大</button>
+        <button class="chip" onclick="stepFontPx(-1)">字體 A−</button>
+        <span class="chip active" id="szFontPxPill" style="cursor:default;">27px</span>
+        <button class="chip" onclick="stepFontPx(1)">字體 A+</button>
+        <button class="chip" id="szFsm" onclick="setFontPxPreset(22)">小 (22)</button>
+        <button class="chip" id="szFmd" onclick="setFontPxPreset(27)">標準 (27)</button>
+        <button class="chip" id="szFlg" onclick="setFontPxPreset(33)">大 (33)</button>
       </div>
       <div class="ruler-stage">
         <div id="rulerBar" class="ruler-bar" style="width: 219px;">
@@ -2155,6 +2187,9 @@ let state = {
     paperWidth: '58',
     orientation: '90',
     fontSize: 'md',
+    fontSizePx: 27,
+    compactMargin: true,
+    feedLines: 1,
     methods: ['escpos_raster', 'escpos_rot90'],
     autoCut: true,
     sound: true,
@@ -2217,6 +2252,17 @@ function getTileCopies(item) {
   if (!item) return 1;
   const v = state.tileCopies && state.tileCopies[item.id];
   return Math.max(1, Math.min(99, parseInt(v, 10) || item.defaultCopies || 1));
+}
+
+function getEffectiveFontPx() {
+  const is80 = state.printer.paperWidth === '80';
+  if (state.printer.fontSizePx && !isNaN(parseInt(state.printer.fontSizePx, 10))) {
+    return Math.max(16, Math.min(48, parseInt(state.printer.fontSizePx, 10)));
+  }
+  const f = state.printer.fontSize || 'md';
+  if (f === 'sm') return is80 ? 26 : 22;
+  if (f === 'lg') return is80 ? 38 : 32;
+  return is80 ? 32 : 27;
 }
 
 function loadState() {
@@ -3026,7 +3072,8 @@ function printItemToDesk(item, copies) {
       lines,
       orientation: state.printer.orientation,
       paperWidth: state.printer.paperWidth,
-      fontSize: state.printer.fontSize
+      fontSize: state.printer.fontSize,
+      fontSizePx: getEffectiveFontPx()
     });
   }
   printedHistory = printedHistory.slice(0, 24);
@@ -3043,12 +3090,12 @@ function renderDesk() {
     const cls = [
       'thermal-paper',
       p.orientation === '90' ? 'rotate90' : 'upright',
-      p.paperWidth === '80' ? 'w80' : 'w58',
-      'paper-font-' + (p.fontSize || 'md')
+      p.paperWidth === '80' ? 'w80' : 'w58'
     ].join(' ');
+    const lineCss = Math.round((p.fontSizePx || getEffectiveFontPx()) * 0.56) + 'px';
     return `
       <div class="${cls}">
-        ${p.lines.map(l => `<div class="paper-line">${escapeHtml(l)}</div>`).join('')}
+        ${p.lines.map(l => `<div class="paper-line" style="font-size:${lineCss};">${escapeHtml(l)}</div>`).join('')}
         <div class="paper-actions">
           <button class="paper-mini-btn" onclick="browserPrintUid('${p.uid}')">列印</button>
         </div>
@@ -3358,9 +3405,12 @@ function renderSizeModal() {
   document.getElementById('szOrient0').classList.toggle('active', p.orientation === '0');
   document.getElementById('szW58').classList.toggle('active', p.paperWidth === '58');
   document.getElementById('szW80').classList.toggle('active', p.paperWidth === '80');
-  document.getElementById('szFsm').classList.toggle('active', p.fontSize === 'sm');
-  document.getElementById('szFmd').classList.toggle('active', p.fontSize === 'md');
-  document.getElementById('szFlg').classList.toggle('active', p.fontSize === 'lg');
+  const curPx = getEffectiveFontPx();
+  const pill = document.getElementById('szFontPxPill');
+  if (pill) pill.textContent = curPx + 'px';
+  document.getElementById('szFsm').classList.toggle('active', curPx === 22);
+  document.getElementById('szFmd').classList.toggle('active', curPx === 27);
+  document.getElementById('szFlg').classList.toggle('active', curPx === 33);
 
   const ruler = document.getElementById('rulerBar');
   const pxWidth = p.paperWidth === '80' ? 302 : 219;
@@ -3373,12 +3423,12 @@ function renderSizeModal() {
   const cls = [
     'thermal-paper',
     p.orientation === '90' ? 'rotate90' : 'upright',
-    p.paperWidth === '80' ? 'w80' : 'w58',
-    'paper-font-' + p.fontSize
+    p.paperWidth === '80' ? 'w80' : 'w58'
   ].join(' ');
+  const previewFontCss = Math.round(curPx * 0.56) + 'px';
   document.getElementById('sizePreviewPaper').innerHTML = `
     <div class="${cls}" style="animation:none;">
-      ${lines.map(l => `<div class="paper-line">${escapeHtml(l)}</div>`).join('')}
+      ${lines.map(l => `<div class="paper-line" style="font-size:${previewFontCss};">${escapeHtml(l)}</div>`).join('')}
     </div>`;
 
   document.getElementById('escPosHexPre').textContent = buildEscPosHex(lines);
@@ -3789,7 +3839,9 @@ function renderSettingsUI() {
   document.getElementById('cfgCharset').value = state.printer.charset;
   document.getElementById('cfgPaperWidth').value = state.printer.paperWidth;
   document.getElementById('cfgOrientation').value = state.printer.orientation;
-  document.getElementById('cfgFontSize').value = state.printer.fontSize;
+  syncFontPxControlsUI();
+  document.getElementById('cfgCompactMargin').checked = state.printer.compactMargin !== false;
+  document.getElementById('cfgFeedLines').value = String(state.printer.feedLines !== undefined ? state.printer.feedLines : 1);
   document.getElementById('cfgAutoCut').checked = !!state.printer.autoCut;
   document.getElementById('cfgSound').checked = !!state.printer.sound;
 
@@ -3826,13 +3878,46 @@ function saveSyncFields() {
   updateSyncBadges();
 }
 
+function syncFontPxControlsUI() {
+  const px = getEffectiveFontPx();
+  const range = document.getElementById('cfgFontPxRange');
+  const badge = document.getElementById('cfgFontPxBadge');
+  if (range) range.value = String(px);
+  if (badge) badge.textContent = px + 'px';
+  [20, 24, 27, 31, 36].forEach(v => {
+    const b = document.getElementById('fpBtn' + v);
+    if (b) b.classList.toggle('active', px === v);
+  });
+}
+
+function onFontPxSlider(val) {
+  const px = Math.max(16, Math.min(48, parseInt(val, 10) || 27));
+  state.printer.fontSizePx = px;
+  saveState();
+  syncFontPxControlsUI();
+  renderPreview();
+  if (document.getElementById('sizeModal').classList.contains('open')) renderSizeModal();
+}
+
+function stepFontPx(delta) {
+  onFontPxSlider(getEffectiveFontPx() + delta);
+  showToast(`標籤字體已調整為 ${getEffectiveFontPx()}px`);
+}
+
+function setFontPxPreset(px) {
+  onFontPxSlider(px);
+  showToast(`標籤字體已設為 ${px}px`);
+}
+
 function savePrinterSettings() {
   state.printer.ip = document.getElementById('cfgIp').value.trim() || '192.168.1.141';
   state.printer.port = parseInt(document.getElementById('cfgPort').value, 10) || 9100;
   state.printer.charset = document.getElementById('cfgCharset').value;
   state.printer.paperWidth = document.getElementById('cfgPaperWidth').value;
   state.printer.orientation = document.getElementById('cfgOrientation').value;
-  state.printer.fontSize = document.getElementById('cfgFontSize').value;
+  state.printer.fontSizePx = getEffectiveFontPx();
+  state.printer.compactMargin = document.getElementById('cfgCompactMargin').checked;
+  state.printer.feedLines = Math.max(0, Math.min(10, parseInt(document.getElementById('cfgFeedLines').value, 10) || 0));
   state.printer.autoCut = document.getElementById('cfgAutoCut').checked;
   state.printer.sound = document.getElementById('cfgSound').checked;
   saveState();
@@ -4037,12 +4122,12 @@ function exportCsvTemplate() {
   state.ingredients.forEach(it => {
     rows.push(keys.map(k => `"${String(it[k] ?? '').replace(/"/g, '""')}"`).join(','));
   });
-  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v4.csv', 'text/csv;charset=utf-8;');
+  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v6.csv', 'text/csv;charset=utf-8;');
   showToast('已匯出含「一鍵列印分類」的 CSV 範本檔');
 }
 
 function exportJsonBackup() {
-  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v4.json', 'application/json');
+  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v6.json', 'application/json');
   showToast('已匯出 JSON 備份檔');
 }
 
@@ -4145,6 +4230,9 @@ function sendBatchToAndroidPrinter(itemsWithCopies, summaryLabel) {
     paperWidthMm: parseInt(state.printer.paperWidth, 10) || 58,
     rotate90: state.printer.orientation === '90',
     fontSize: state.printer.fontSize || 'md',
+    fontSizePx: getEffectiveFontPx(),
+    compactMargin: state.printer.compactMargin !== false,
+    feedLines: state.printer.feedLines !== undefined ? parseInt(state.printer.feedLines, 10) : 1,
     methods: state.printer.methods || ['escpos_raster', 'escpos_rot90'],
     autoCut: !!state.printer.autoCut,
     labels: labels
