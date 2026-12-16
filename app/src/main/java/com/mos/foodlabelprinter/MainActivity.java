@@ -223,8 +223,10 @@ public class MainActivity extends Activity {
                     boolean rotate90 = obj.optBoolean("rotate90", true);
                     String fontSize = obj.optString("fontSize", "md");
                     int fontSizePx = obj.optInt("fontSizePx", 0);
+                    float foodNameScale = (float) obj.optDouble("foodNameScale", 1.3);
                     boolean compactMargin = obj.optBoolean("compactMargin", true);
                     int feedLines = obj.optInt("feedLines", 1);
+                    int autoRetryCount = obj.optInt("autoRetryCount", 2);
                     boolean autoCut = obj.optBoolean("autoCut", true);
 
                     JSONArray methodsArr = obj.optJSONArray("methods");
@@ -251,9 +253,9 @@ public class MainActivity extends Activity {
                         labels.add(lines);
                     }
 
-                    String msg = ThermalPrinterEngine.printBatch(
+                    String msg = ThermalPrinterEngine.printBatchWithRetry(
                             ip, port, charset, paperWidthMm, rotate90,
-                            fontSize, fontSizePx, compactMargin, feedLines, useRaster, useTspl, autoCut, labels
+                            fontSize, fontSizePx, foodNameScale, compactMargin, feedLines, useRaster, useTspl, autoCut, labels, autoRetryCount
                     );
                     notifyPrinterCallback(reqId, true, msg);
                 } catch (Exception e) {

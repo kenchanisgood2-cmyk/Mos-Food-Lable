@@ -35,10 +35,22 @@ public final class ThermalPrinterEngine {
         if (cleanIp.isEmpty()) {
             throw new IllegalArgumentException("尚未輸入打印機 IP 位址");
         }
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
+        Exception lastErr = null;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
+                if (attempt > 1) {
+                    return "重試後已成功連線至打印機 " + cleanIp + ":" + port;
+                }
+                return "已成功連線至打印機 " + cleanIp + ":" + port;
+            } catch (Exception e) {
+                lastErr = e;
+                if (attempt < 2) {
+                    try { Thread.sleep(450); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                }
+            }
         }
-        return "已成功連線至打印機 " + cleanIp + ":" + port;
+        throw lastErr;
     }
 
     public static String printBatch(
@@ -49,6 +61,7 @@ public final class ThermalPrinterEngine {
             boolean rotate90,
             String fontSize,
             int fontSizePx,
+            float foodNameScale,
             boolean compactMargin,
             int feedLines,
             boolean useRaster,
@@ -73,7 +86,7 @@ public final class ThermalPrinterEngine {
             }
         } else if (useRaster) {
             for (List<String> lines : labels) {
-                payload.write(buildEscPosRasterLabel(lines, paperWidthMm, rotate90, fontSize, fontSizePx, compactMargin, safeFeed, autoCut));
+                payload.write(buildEscPosRasterLabel(lines, paperWidthMm, rotate90, fontSize, fontSizePx, foodNameScale, compactMargin, safeFeed, autoCut));
             }
         } else {
             for (List<String> lines : labels) {
@@ -82,14 +95,91 @@ public final class ThermalPrinterEngine {
         }
 
         byte[] data = payload.toByteArray();
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
-            socket.setSoTimeout(READ_TIMEOUT_MS);
-            OutputStream out = socket.getOutputStream();
-            out.write(data);
-            out.flush();
+        return sendRawWithRetry(cleanIp, port, data, labels.size(), 2, 550);
+    }
+
+    public static String printBatchWithRetry(
+            String ip,
+            int port,
+            String charsetName,
+            int paperWidthMm,
+            boolean rotate90,
+            String fontSize,
+            int fontSizePx,
+            float foodNameScale,
+            boolean compactMargin,
+            int feedLines,
+            boolean useRaster,
+            boolean useTspl,
+            boolean autoCut,
+            List<List<String>> labels,
+            int maxRetries
+    ) throws Exception {
+        String cleanIp = ip == null ? "" : ip.trim();
+        if (cleanIp.isEmpty()) {
+            throw new IllegalArgumentException("尚未輸入打印機 IP 位址");
         }
-        return "成功送出 " + labels.size() + " 張標籤至 " + cleanIp + ":" + port;
+        if (labels == null || labels.isEmpty()) {
+            throw new IllegalArgumentException("沒有要列印的標籤內容");
+        }
+
+        int safeFeed = Math.max(0, Math.min(10, feedLines));
+        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+
+        if (useTspl && !useRaster) {
+            for (List<String> lines : labels) {
+                payload.write(buildTsplLabel(lines, paperWidthMm, rotate90, compactMargin, charsetName));
+            }
+        } else if (useRaster) {
+            for (List<String> lines : labels) {
+                payload.write(buildEscPosRasterLabel(lines, paperWidthMm, rotate90, fontSize, fontSizePx, foodNameScale, compactMargin, safeFeed, autoCut));
+            }
+        } else {
+            for (List<String> lines : labels) {
+                payload.write(buildEscPosTextLabel(lines, charsetName, rotate90, compactMargin, safeFeed, autoCut));
+            }
+        }
+
+        byte[] data = payload.toByteArray();
+        int safeRetries = Math.max(0, Math.min(5, maxRetries));
+        return sendRawWithRetry(cleanIp, port, data, labels.size(), safeRetries, 550);
+    }
+
+    private static String sendRawWithRetry(
+            String cleanIp,
+            int port,
+            byte[] data,
+            int labelCount,
+            int maxRetries,
+            long retryDelayMs
+    ) throws Exception {
+        Exception lastErr = null;
+        int totalAttempts = 1 + Math.max(0, maxRetries);
+        for (int attempt = 1; attempt <= totalAttempts; attempt++) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
+                socket.setSoTimeout(READ_TIMEOUT_MS);
+                OutputStream out = socket.getOutputStream();
+                out.write(data);
+                out.flush();
+                if (attempt > 1) {
+                    return "重試第 " + (attempt - 1) + " 次後成功送出 " + labelCount + " 張標籤至 " + cleanIp + ":" + port;
+                }
+                return "成功送出 " + labelCount + " 張標籤至 " + cleanIp + ":" + port;
+            } catch (Exception e) {
+                lastErr = e;
+                if (attempt < totalAttempts) {
+                    try {
+                        Thread.sleep(retryDelayMs * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw e;
+                    }
+                }
+            }
+        }
+        String reason = (lastErr != null && lastErr.getMessage() != null) ? lastErr.getMessage() : "連線逾時";
+        throw new Exception("已自動重試 " + Math.max(0, maxRetries) + " 次仍無法連線（" + reason + "）", lastErr);
     }
 
     private static Charset resolveCharset(String charsetName) {
@@ -187,6 +277,7 @@ public final class ThermalPrinterEngine {
             boolean rotate90,
             String fontSize,
             int fontSizePx,
+            float foodNameScale,
             boolean compactMargin,
             int feedLines,
             boolean autoCut
@@ -203,34 +294,50 @@ public final class ThermalPrinterEngine {
             textSizePx = (paperWidthMm >= 80) ? 32f : 27f;
         }
 
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Color.BLACK);
-        paint.setTextSize(textSizePx);
-        paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        float safeScale = (foodNameScale >= 1.0f && foodNameScale <= 1.8f) ? foodNameScale : 1.3f;
+        float titleSizePx = Math.min(58f, textSizePx * safeScale);
 
-        Paint.FontMetrics fm = paint.getFontMetrics();
+        Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bodyPaint.setColor(Color.BLACK);
+        bodyPaint.setTextSize(textSizePx);
+        bodyPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+
+        Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        titlePaint.setColor(Color.BLACK);
+        titlePaint.setTextSize(titleSizePx);
+        titlePaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+
+        Paint.FontMetrics bodyFm = bodyPaint.getFontMetrics();
+        Paint.FontMetrics titleFm = titlePaint.getFontMetrics();
         float lineSpacingMult = compactMargin ? 1.15f : 1.32f;
-        float lineHeight = (fm.descent - fm.ascent) * lineSpacingMult;
+        float bodyLineHeight = (bodyFm.descent - bodyFm.ascent) * lineSpacingMult;
+        float titleLineHeight = (titleFm.descent - titleFm.ascent) * lineSpacingMult;
         int pad = compactMargin ? 4 : 14;
 
         Bitmap finalBmp;
         if (rotate90) {
             float maxLineW = 120f;
-            for (String line : lines) {
-                float w = paint.measureText(line);
+            float totalH = pad * 2;
+            for (int i = 0; i < lines.size(); i++) {
+                Paint p = (i == 0) ? titlePaint : bodyPaint;
+                float w = p.measureText(lines.get(i));
                 if (w > maxLineW) maxLineW = w;
+                totalH += (i == 0) ? titleLineHeight : bodyLineHeight;
             }
-            int contentLen = Math.min(1100, Math.max(80, (int) Math.ceil(maxLineW) + pad * 2));
-            // 關鍵修正：使用實際文字行數高度，而非強制撐高至 paperDots
-            int tightBlockH = Math.max(40, (int) Math.ceil(lines.size() * lineHeight) + pad * 2);
+            int contentLen = Math.min(1150, Math.max(80, (int) Math.ceil(maxLineW) + pad * 2));
+            int tightBlockH = Math.max(40, (int) Math.ceil(totalH));
 
             Bitmap rawBmp = Bitmap.createBitmap(contentLen, tightBlockH, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(rawBmp);
             canvas.drawColor(Color.WHITE);
 
-            float startY = pad - fm.ascent;
+            float curTop = pad;
             for (int i = 0; i < lines.size(); i++) {
-                canvas.drawText(lines.get(i), pad, startY + i * lineHeight, paint);
+                boolean isTitle = (i == 0);
+                Paint p = isTitle ? titlePaint : bodyPaint;
+                Paint.FontMetrics fm = isTitle ? titleFm : bodyFm;
+                canvas.drawText(lines.get(i), pad, curTop - fm.ascent, p);
+                curTop += isTitle ? titleLineHeight : bodyLineHeight;
             }
 
             Matrix matrix = new Matrix();
@@ -247,26 +354,37 @@ public final class ThermalPrinterEngine {
                 finalBmp = rotated;
             }
         } else {
-            List<String> wrapped = new ArrayList<>();
+            List<String> wrappedTexts = new ArrayList<>();
+            List<Boolean> wrappedIsTitle = new ArrayList<>();
             float maxW = Math.max(80f, paperDots - pad * 2);
-            for (String line : lines) {
+            float totalH = pad * 2;
+            for (int i = 0; i < lines.size(); i++) {
+                boolean isTitle = (i == 0);
+                Paint p = isTitle ? titlePaint : bodyPaint;
+                float lh = isTitle ? titleLineHeight : bodyLineHeight;
+                String line = lines.get(i);
                 int start = 0;
                 while (start < line.length()) {
-                    int count = paint.breakText(line, start, line.length(), true, maxW, null);
+                    int count = p.breakText(line, start, line.length(), true, maxW, null);
                     if (count <= 0) count = 1;
-                    wrapped.add(line.substring(start, start + count));
+                    wrappedTexts.add(line.substring(start, start + count));
+                    wrappedIsTitle.add(isTitle);
+                    totalH += lh;
                     start += count;
                 }
             }
-            int bmpHeight = Math.max(36, (int) Math.ceil(wrapped.size() * lineHeight) + pad * 2);
+            int bmpHeight = Math.max(36, (int) Math.ceil(totalH));
             finalBmp = Bitmap.createBitmap(paperDots, bmpHeight, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(finalBmp);
             canvas.drawColor(Color.WHITE);
 
-            float y = pad - fm.ascent;
-            for (String wLine : wrapped) {
-                canvas.drawText(wLine, pad, y, paint);
-                y += lineHeight;
+            float curTop = pad;
+            for (int i = 0; i < wrappedTexts.size(); i++) {
+                boolean isTitle = wrappedIsTitle.get(i);
+                Paint p = isTitle ? titlePaint : bodyPaint;
+                Paint.FontMetrics fm = isTitle ? titleFm : bodyFm;
+                canvas.drawText(wrappedTexts.get(i), pad, curTop - fm.ascent, p);
+                curTop += isTitle ? titleLineHeight : bodyLineHeight;
             }
         }
 
