@@ -1,0 +1,4271 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>食材標籤打印系統 v4（方格一按即印 + 設定密碼鎖）</title>
+  <style>
+    :root {
+      --md-primary: #3b5ba9;
+      --md-primary-dark: #2a4485;
+      --md-primary-container: #dbe2ff;
+      --md-on-primary-container: #001849;
+      --md-teal: #0f766e;
+      --md-teal-dark: #115e59;
+      --md-accent-bg: #e6f7f5;
+      --md-surface: #f2f6fc;
+      --md-surface-card: #ffffff;
+      --md-surface-variant: #e5ebf8;
+      --md-outline: #757780;
+      --md-outline-light: #cfd6e4;
+      --md-text: #1a1c22;
+      --md-text-muted: #5a5f6d;
+      --md-success: #1b7f4c;
+      --md-success-bg: #e6f6ee;
+      --md-danger: #c62828;
+      --md-danger-bg: #fdecea;
+      --md-warn: #b26a00;
+      --md-warn-bg: #fff4e0;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --shadow-sm: 0 2px 6px rgba(20, 35, 75, 0.06);
+      --shadow-md: 0 6px 20px rgba(20, 35, 75, 0.12);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--md-surface);
+      color: var(--md-text);
+      line-height: 1.45;
+      padding-bottom: 72px;
+    }
+
+    /* Top App Tabs */
+    .top-tabs {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #edf2fc;
+      border-bottom: 1px solid var(--md-outline-light);
+    }
+    .top-tab {
+      border: none;
+      background: transparent;
+      padding: 15px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--md-text-muted);
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s, background 0.15s;
+    }
+    .top-tab:hover { background: rgba(59, 91, 169, 0.06); }
+    .top-tab.active { color: var(--md-primary); }
+    .top-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--md-primary);
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px 18px 36px;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Quick Group Batch Print Bar */
+    .quick-group-card {
+      background: linear-gradient(135deg, #ffffff 0%, #eef5ff 100%);
+      border: 1.5px solid #c5d5f7;
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .quick-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .quick-group-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--md-primary-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .quick-group-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .group-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .group-print-btn {
+      border: 1.5px solid #3b5ba9;
+      background: #ffffff;
+      color: #1e3a8a;
+      border-radius: 12px;
+      padding: 8px 13px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s;
+      box-shadow: 0 2px 4px rgba(59, 91, 169, 0.08);
+    }
+    .group-print-btn:hover {
+      background: var(--md-primary);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .group-print-btn:hover .group-count-pill {
+      background: rgba(255,255,255,0.22);
+      color: #ffffff;
+    }
+    .group-count-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+
+    /* Print Tab Two-Column POS Layout: Left Wide Grid, Right Sticky Preview */
+    .print-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.68fr) minmax(300px, 0.82fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .print-grid { grid-template-columns: 1fr; }
+    }
+
+    .right-sticky {
+      position: sticky;
+      top: 66px;
+    }
+    @media (max-width: 960px) {
+      .right-sticky { position: static; }
+    }
+
+    .section-title {
+      font-size: 21px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sync-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--md-surface-variant);
+      color: var(--md-text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sync-pill.ok { background: var(--md-success-bg); color: var(--md-success); }
+    .sync-pill.err { background: var(--md-danger-bg); color: var(--md-danger); }
+    .sync-pill.busy { background: var(--md-warn-bg); color: var(--md-warn); }
+
+    /* Compact Top Control Bar inside Left Panel */
+    .pos-toolbar {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 640px) {
+      .pos-toolbar { grid-template-columns: 1fr; }
+    }
+
+    /* Material Outlined Field */
+    .field-box {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .field-label {
+      position: absolute;
+      top: -9px;
+      left: 12px;
+      background: var(--md-surface);
+      padding: 0 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--md-text-muted);
+      z-index: 2;
+    }
+    .card .field-label, .modal .field-label { background: var(--md-surface-card); }
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      border: 1.5px solid var(--md-outline);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 1px 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input-wrap:focus-within {
+      border-color: var(--md-primary);
+      box-shadow: 0 0 0 2px rgba(59, 91, 169, 0.18);
+    }
+    .input-wrap input, .input-wrap select, .input-wrap textarea {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 15px;
+      padding: 9px 4px;
+      color: var(--md-text);
+      font-family: inherit;
+    }
+    .text-action-btn {
+      border: none;
+      background: transparent;
+      color: var(--md-primary);
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 5px 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 6px;
+    }
+    .text-action-btn:hover { background: rgba(59, 91, 169, 0.1); }
+
+    /* Chips & Category Filters */
+    .sub-heading {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--md-text-muted);
+      margin: 8px 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+    .chip-scroll {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 5px;
+      margin-bottom: 8px;
+      scrollbar-width: thin;
+    }
+    .chip {
+      border: 1px solid var(--md-outline);
+      background: #fff;
+      color: var(--md-text);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--md-primary); background: #f2f5ff; }
+    .chip.active {
+      background: var(--md-primary-container);
+      border-color: var(--md-primary);
+      color: var(--md-on-primary-container);
+      font-weight: 700;
+    }
+    .chip.sub-chip {
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font-size: 12.5px;
+      border-color: var(--md-outline-light);
+    }
+    .chip.sub-chip.active {
+      background: var(--md-primary);
+      color: #fff;
+      border-color: var(--md-primary);
+    }
+    .group-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--md-accent-bg);
+      color: var(--md-teal);
+      border: 1px solid #99f6e4;
+      margin: 1px 3px 1px 0;
+    }
+
+    /* =====================================================
+       POS-STYLE INGREDIENT GRID MENU (Inspired by IMG_0991)
+       ===================================================== */
+    .grid-header-bar {
+      background: #ffffff;
+      border: 1px solid #d5deef;
+      border-radius: 12px 12px 0 0;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .grid-mode-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--md-teal-dark);
+    }
+    .grid-layout-switch {
+      display: inline-flex;
+      border: 1px solid var(--md-outline-light);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .grid-layout-btn {
+      border: none;
+      background: #fff;
+      color: var(--md-text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .grid-layout-btn.active {
+      background: var(--md-primary);
+      color: #fff;
+    }
+
+    .ingredient-grid-shell {
+      background: #e9effa;
+      border: 1px solid #d5deef;
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      padding: 10px;
+      max-height: 580px;
+      overflow-y: auto;
+    }
+
+    .ingredient-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .ingredient-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .ingredient-grid.cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 700px) {
+      .ingredient-grid.cols-3,
+      .ingredient-grid.cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 420px) {
+      .ingredient-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ing-tile {
+      position: relative;
+      background: #ffffff;
+      border: 1.5px solid #cfd9ec;
+      border-radius: 12px;
+      padding: 14px 14px 10px;
+      min-height: 152px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.18s ease;
+      box-shadow: 0 2px 5px rgba(25, 45, 90, 0.05);
+      overflow: hidden;
+    }
+    .ing-tile:hover {
+      border-color: var(--md-primary);
+      box-shadow: 0 5px 14px rgba(59, 91, 169, 0.14);
+      transform: translateY(-1px);
+    }
+    .ing-tile:active {
+      transform: scale(0.975);
+      background: #f0f5ff;
+    }
+    .ing-tile.selected {
+      border-color: var(--md-primary);
+      box-shadow: 0 0 0 2px rgba(59, 91, 169, 0.22);
+      background: #f8faff;
+    }
+    .ing-tile.printed-flash {
+      border-color: var(--md-success) !important;
+      background: #e8f8ef !important;
+      box-shadow: 0 0 0 3px rgba(27, 127, 76, 0.28) !important;
+    }
+    .ing-tile.compact {
+      min-height: 118px;
+      padding: 10px 11px 8px;
+    }
+
+    .tile-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .tile-name-zh {
+      font-size: 17px;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .ing-tile.compact .tile-name-zh {
+      font-size: 15.5px;
+    }
+    .tile-name-en {
+      font-size: 12.5px;
+      color: #5b6475;
+      margin-top: 2px;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .tile-tap-hint {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: #edf2ff;
+      color: var(--md-primary);
+      white-space: nowrap;
+    }
+    .ing-tile.printed-flash .tile-tap-hint {
+      background: var(--md-success);
+      color: #ffffff;
+    }
+
+    .tile-middle {
+      margin: 8px 0 6px;
+      font-size: 12.5px;
+      color: #4b5563;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tile-expiry-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .tile-exp-badge {
+      background: #f1f5f9;
+      color: #1e293b;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+    .tile-storage-badge {
+      color: #64748b;
+      font-size: 11.5px;
+    }
+
+    /* Bottom Stepper Bar matching IMG_0991's clean - / qty / + footer */
+    .tile-footer {
+      border-top: 1px dashed #e2e8f0;
+      padding-top: 8px;
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .tile-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 170px;
+      margin: 0 auto;
+      gap: 8px;
+    }
+    .tile-step-btn {
+      width: 34px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e3a8a;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .tile-step-btn:hover {
+      background: var(--md-primary-container);
+      border-color: var(--md-primary);
+    }
+    .tile-qty-display {
+      font-size: 14px;
+      font-weight: 800;
+      color: #1e293b;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    .grid-empty {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--md-text-muted);
+      font-size: 15px;
+      background: #fff;
+      border-radius: 10px;
+    }
+
+    /* Floating Batch Cart Pill (inspired by IMG_0991 bottom-right pill) */
+    .floating-batch-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: var(--md-teal);
+      color: #ffffff;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(15, 118, 110, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .floating-batch-btn:hover {
+      background: var(--md-teal-dark);
+      transform: translateY(-2px);
+    }
+
+    /* Pill Buttons */
+    .btn {
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s, background 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-primary {
+      background: var(--md-primary);
+      color: #fff;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary:hover { background: var(--md-primary-dark); }
+    .btn-outlined {
+      background: transparent;
+      color: var(--md-primary);
+      border: 1.5px solid var(--md-outline);
+    }
+    .btn-outlined:hover { background: rgba(59, 91, 169, 0.08); border-color: var(--md-primary); }
+    .btn-tonal {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+    .btn-tonal:hover { background: #ccd6ff; }
+    .btn-danger {
+      background: var(--md-danger-bg);
+      color: var(--md-danger);
+    }
+    .btn-sm { padding: 8px 13px; font-size: 13px; }
+    .btn-block { width: 100%; }
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* Right Preview Panel */
+    .preview-panel-card {
+      background: #ffffff;
+      border: 1px solid #d5deef;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .preview-card {
+      border: 1.5px solid var(--md-outline);
+      border-radius: 8px;
+      background: #f9fbff;
+      padding: 14px 16px;
+      min-height: 144px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .preview-line-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: #111;
+      word-break: break-word;
+    }
+    .preview-line {
+      font-size: 14.5px;
+      color: #222;
+      font-variant-numeric: tabular-nums;
+    }
+    .preview-meta {
+      font-size: 13px;
+      color: var(--md-text-muted);
+      margin-bottom: 10px;
+      line-height: 1.55;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--md-success);
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .status-dot.offline { background: var(--md-danger); }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* Realistic Woodgrain Desk Thermal Output Simulator */
+    .desk-section {
+      margin-top: 24px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      border: 1px solid #cbb697;
+    }
+    .desk-header {
+      background: #2f251d;
+      color: #f6efe6;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .desk-header h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .desk-surface {
+      background:
+        repeating-linear-gradient(
+          92deg,
+          rgba(120, 82, 42, 0.08) 0px,
+          rgba(120, 82, 42, 0.08) 3px,
+          transparent 3px,
+          transparent 14px
+        ),
+        linear-gradient(135deg, #d8c2a1 0%, #c6a982 48%, #d4bc98 100%);
+      padding: 24px 20px;
+      min-height: 220px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .desk-empty {
+      color: #4f3d2b;
+      background: rgba(255, 252, 245, 0.78);
+      padding: 14px 22px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      align-self: center;
+    }
+
+    /* Thermal Paper Strip */
+    .thermal-paper {
+      background: linear-gradient(180deg, #fcfcfd 0%, #f4f5f7 100%);
+      color: #141414;
+      box-shadow: 0 8px 20px rgba(35, 22, 10, 0.28), 0 1px 2px rgba(0,0,0,0.12);
+      position: relative;
+      animation: paperEject 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      font-family: "Courier New", "PingFang HK", "Microsoft JhengHei", monospace;
+      border-radius: 2px;
+    }
+    @keyframes paperEject {
+      from { opacity: 0; transform: translateY(-18px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .thermal-paper::before, .thermal-paper::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 10px;
+      background: #cbb08a;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .thermal-paper::before { left: -3px; border-radius: 0 4px 4px 0; }
+    .thermal-paper::after { right: -3px; border-radius: 4px 0 0 4px; }
+
+    .thermal-paper.rotate90 {
+      width: 148px;
+      min-height: 280px;
+      padding: 16px 14px;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    .thermal-paper.rotate90.w80 { width: 174px; }
+    .thermal-paper.upright {
+      width: 240px;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .thermal-paper.upright.w80 { width: 300px; }
+
+    .paper-line {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      line-height: 1.32;
+      color: #1a1a1a;
+    }
+    .paper-font-sm .paper-line { font-size: 13px; }
+    .paper-font-md .paper-line { font-size: 15.5px; }
+    .paper-font-lg .paper-line { font-size: 18px; }
+    .paper-actions {
+      writing-mode: horizontal-tb;
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      display: flex;
+      gap: 4px;
+      opacity: 0.85;
+    }
+    .paper-mini-btn {
+      border: 1px solid #d0d3da;
+      background: rgba(255,255,255,0.92);
+      color: #333;
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+    .paper-mini-btn:hover { background: var(--md-primary); color: #fff; border-color: var(--md-primary); }
+
+    /* Settings Tab Cards */
+    .card {
+      background: var(--md-surface-card);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid #e1e6f2;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      color: var(--md-primary-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid #eef1f7;
+    }
+    .switch-row:last-child { border-bottom: none; }
+    .switch-label { font-size: 14.5px; font-weight: 500; }
+    .switch-sub { font-size: 12.5px; color: var(--md-text-muted); }
+
+    .toggle {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #c5cad6;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .toggle input:checked + .slider { background: var(--md-primary); }
+    .toggle input:checked + .slider::before { transform: translateX(20px); }
+    .toggle.teal input:checked + .slider { background: var(--md-teal); }
+
+    /* Diagnostic Box */
+    .diag-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      background: #f4f6fb;
+      border-left: 4px solid var(--md-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .diag-box.ok { background: var(--md-success-bg); border-left-color: var(--md-success); color: #0f5132; }
+    .diag-box.err { background: var(--md-danger-bg); border-left-color: var(--md-danger); color: #7f1d1d; }
+    .diag-box.warn { background: var(--md-warn-bg); border-left-color: var(--md-warn); color: #663c00; }
+
+    .code-block {
+      background: #171c28;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      overflow-x: auto;
+      max-height: 320px;
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+
+    /* Ingredient Table */
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid #e6ebf5;
+      white-space: nowrap;
+    }
+    th {
+      background: #f0f4fc;
+      color: var(--md-primary-dark);
+      font-weight: 700;
+    }
+    tr:hover td { background: #f8faff; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--md-surface-variant);
+      color: var(--md-primary-dark);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 18px;
+      width: 100%;
+      max-width: 740px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e5e9f2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { margin: 0; font-size: 18px; }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid #e5e9f2;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Ruler for 1:1 Label Size Check */
+    .ruler-stage {
+      background: #eef2f9;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow-x: auto;
+    }
+    .ruler-bar {
+      height: 22px;
+      border-bottom: 2px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #334155;
+      font-weight: 700;
+      background: repeating-linear-gradient(90deg, #334155 0 1px, transparent 1px 10%);
+      padding-top: 2px;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: var(--radius-pill);
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 120;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      transition: transform 0.24s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+
+    /* Settings Password Lock UI */
+    .lock-banner {
+      background: linear-gradient(135deg, #fff8e6 0%, #fff1cc 100%);
+      border: 1.5px solid #f0c36d;
+      border-radius: var(--radius-lg);
+      padding: 13px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .lock-banner.secured {
+      background: linear-gradient(135deg, #e8f5ee 0%, #dcfce7 100%);
+      border-color: #86efac;
+    }
+    .lock-banner-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .auth-modal {
+      max-width: 390px !important;
+    }
+    .auth-modal.shake {
+      animation: shakeX 0.36s ease;
+    }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+    .auth-icon-badge {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--md-primary-container);
+      color: var(--md-primary-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 10px;
+    }
+    .auth-subtitle {
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--md-text-muted);
+      margin: 0 0 14px;
+    }
+    .auth-error-msg {
+      min-height: 20px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--md-danger);
+      margin: 4px 0 10px;
+    }
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-top: 8px;
+    }
+    .pin-key {
+      border: 1.5px solid #cfd8ea;
+      background: #f8faff;
+      color: #1e293b;
+      border-radius: 12px;
+      padding: 13px 0;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.1s, transform 0.08s, border-color 0.12s;
+      font-family: inherit;
+    }
+    .pin-key:hover {
+      background: var(--md-primary-container);
+      border-color: var(--md-primary);
+    }
+    .pin-key:active {
+      transform: scale(0.95);
+    }
+    .pin-key.action-key {
+      font-size: 15px;
+      background: #eef2f9;
+      color: var(--md-primary-dark);
+    }
+    .default-pwd-warn {
+      background: var(--md-warn-bg);
+      border: 1px solid #f5c97a;
+      color: #7c4a03;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    /* Print Media Rules for Real Browser Printing */
+    @media print {
+      body * { visibility: hidden !important; }
+      #browserPrintArea, #browserPrintArea * { visibility: visible !important; }
+      #browserPrintArea {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 4mm;
+        background: #fff;
+      }
+      .print-page-break {
+        page-break-after: always;
+        border-bottom: 1px dashed #999;
+        padding-bottom: 4mm;
+        margin-bottom: 4mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Navigation Tabs -->
+<nav class="top-tabs">
+  <button class="top-tab active" data-tab="print" onclick="switchTab('print')">打印</button>
+  <button class="top-tab" id="settingsTabBtn" data-tab="settings" onclick="switchTab('settings')">🔒 設定</button>
+</nav>
+
+<main class="container">
+
+  <!-- ==================== TAB 1: 打印 ==================== -->
+  <section id="tab-print" class="tab-pane active">
+
+    <!-- Quick Group Batch Print Bar -->
+    <div class="quick-group-card">
+      <div class="quick-group-header">
+        <div class="quick-group-title">
+          <span>⚡ 一鍵分類列印</span>
+          <span style="font-size:12px; font-weight:500; color:var(--md-text-muted);">自動搜尋「一鍵列印分類」內所有商品一次過出單</span>
+        </div>
+        <div class="quick-group-controls">
+          <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-weight:600; color:var(--md-text);">
+            <span class="toggle">
+              <input type="checkbox" id="instantGroupToggle" onchange="onToggleInstantGroup(this.checked)" />
+              <span class="slider"></span>
+            </span>
+            <span>點選分類即印（免確認彈窗）</span>
+          </label>
+        </div>
+      </div>
+      <div id="quickGroupBar" class="group-btn-row"></div>
+    </div>
+
+    <div class="print-grid">
+
+      <!-- Left: Search + Maker + Categories + POS Grid Cards -->
+      <div>
+        <div class="section-title">
+          <span>食材標籤打印系統</span>
+          <span id="topSyncBadge" class="sync-pill">本機資料庫（32 款）</span>
+        </div>
+
+        <!-- Compact Search & Maker Row -->
+        <div class="pos-toolbar">
+          <div class="field-box" style="margin-bottom:0;">
+            <span class="field-label">搜尋食材（中／英／一鍵分類）</span>
+            <div class="input-wrap">
+              <input id="searchInput" type="text" placeholder="輸入關鍵字，如：椰菜、雪櫃A..." oninput="renderFilteredControls()" />
+              <button class="text-action-btn" onclick="clearSearch()" id="clearSearchBtn" style="display:none;">清除</button>
+              <button class="text-action-btn" onclick="startVoiceInput('search')">語音</button>
+            </div>
+          </div>
+
+          <div class="field-box" style="margin-bottom:0;">
+            <span class="field-label">製作人（點擊下方快速切換）</span>
+            <div class="input-wrap">
+              <input id="makerInput" type="text" placeholder="輸入製作人" oninput="onMakerChange(this.value)" />
+              <button class="text-action-btn" onclick="onMakerChange('')">清除</button>
+              <button class="text-action-btn" onclick="startVoiceInput('maker')">語音</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staff Quick Chips + Voice Print shortcut -->
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div id="staffChips" class="chip-row" style="margin-bottom:0;"></div>
+          <button class="btn btn-outlined btn-sm" onclick="startVoicePrint()">🎙️ 語音打印</button>
+        </div>
+
+        <!-- Two-Level Category Filter -->
+        <div class="sub-heading">
+          <span>食材主分類</span>
+          <span id="filterCountLabel" style="font-weight:600; color:var(--md-primary);">顯示 32 項</span>
+        </div>
+        <div id="categoryChips" class="chip-scroll"></div>
+
+        <div id="subcategoryWrap" style="display:none;">
+          <div class="sub-heading" style="margin-top:2px;"><span>細項篩選</span></div>
+          <div id="subcategoryChips" class="chip-scroll"></div>
+        </div>
+
+        <!-- POS Grid Header Bar -->
+        <div class="grid-header-bar">
+          <label class="grid-mode-banner" style="cursor:pointer;">
+            <span class="toggle teal">
+              <input type="checkbox" id="tileInstantPrintToggle" onchange="onToggleTileInstantPrint(this.checked)" />
+              <span class="slider"></span>
+            </span>
+            <span id="tileModeLabel">⚡ 按一下方格直接列印（免再按列印掣）</span>
+          </label>
+
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:12px; color:var(--md-text-muted); font-weight:600;">方格排列：</span>
+            <div class="grid-layout-switch">
+              <button class="grid-layout-btn" id="colBtn2" onclick="setGridCols(2)">2欄大格</button>
+              <button class="grid-layout-btn" id="colBtn3" onclick="setGridCols(3)">3欄標準</button>
+              <button class="grid-layout-btn" id="colBtn4" onclick="setGridCols(4)">4欄緊湊</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- POS Grid Cards Container (Replaces Dropdown!) -->
+        <div class="ingredient-grid-shell">
+          <div id="ingredientGrid" class="ingredient-grid"></div>
+        </div>
+      </div>
+
+      <!-- Right Sticky Preview & Printer Status -->
+      <div class="right-sticky">
+        <div class="preview-panel-card">
+          <div class="section-title" style="font-size:19px; margin-bottom:10px;">
+            <span>目前／最後列印預覽</span>
+            <button class="btn btn-tonal btn-sm" onclick="syncFromGoogleSheet(false)" id="quickSyncBtn" style="display:none;">🔄 同步</button>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-line-title" id="pvFood">食材：椰菜絲 / Shredded Cabbage</div>
+            <div class="preview-line" id="pvMaker">製作人：ken</div>
+            <div class="preview-line" id="pvMade">製作：12-16 11:43</div>
+            <div class="preview-line" id="pvExpiry">有效至：12-17 11:43</div>
+          </div>
+
+          <div class="preview-meta">
+            <div id="pvSummary">蔬菜・切絲/切片配菜・冷藏 0-4°C・×1・2/4 種打印方法</div>
+            <div id="pvGroupLine" style="margin-top:3px;"></div>
+            <div id="pvConnStatus" style="margin-top:4px;"><span class="status-dot"></span>已連線 192.168.1.141:9100，狀態正常</div>
+          </div>
+
+          <button class="text-action-btn" style="padding-left:0; font-size:14.5px;" onclick="openSizeModal()">📏 睇標籤大小 / ESC/POS 指令</button>
+
+          <div class="action-stack">
+            <button class="btn btn-primary btn-block" onclick="executePrintSelected()">🖨️ 重印目前預覽（×<span id="reprintQtySpan">1</span> 張）</button>
+            <div class="btn-pair" style="margin-top:0;">
+              <button class="btn btn-outlined btn-sm" onclick="testPrinterConnection()">🔌 測試連線</button>
+              <button class="btn btn-outlined btn-sm" onclick="openBatchModal()">📋 批次揀選</button>
+            </div>
+          </div>
+
+          <!-- Recent Quick Strip -->
+          <div class="sub-heading" style="margin-top:14px;"><span>最近印過（按一下即重印）</span></div>
+          <div id="recentChips" class="chip-row" style="margin-bottom:0;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Realistic Woodgrain Desk Output Area -->
+    <div class="desk-section">
+      <div class="desk-header">
+        <h3>🧾 實物熱敏出紙模擬區（木紋桌面）</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff;" onclick="toggleOrientationQuick()">切換：<span id="deskOrientLabel">90° 橫印</span></button>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff;" onclick="clearPrintedDesk()">清空桌面</button>
+        </div>
+      </div>
+      <div id="deskSurface" class="desk-surface">
+        <div class="desk-empty">直接點一下上方任何食材方格，或按「一鍵分類列印（如雪櫃A）」，熱敏標籤紙會即時出紙</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 設定 ==================== -->
+  <section id="tab-settings" class="tab-pane">
+
+    <!-- Settings Unlock Banner -->
+    <div id="settingsLockBanner" class="lock-banner secured">
+      <div class="lock-banner-info">
+        <span id="lockBannerIcon" style="font-size:20px;">🔓</span>
+        <div>
+          <div id="lockBannerTitle">設定頁面已解鎖（管理員模式）</div>
+          <div id="lockBannerSub" style="font-size:12.5px; font-weight:500; color:var(--md-text-muted);">離開設定頁時會自動上鎖，防止員工誤改</div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="lockSettingsAndLeave()">🔒 立即鎖定並返回打印</button>
+    </div>
+
+    <!-- Card 0: Settings Password Protection -->
+    <div class="card">
+      <h2>
+        <span>🔐 設定頁面密碼保護（防員工誤改）</span>
+        <span id="secStatusBadge" class="sync-pill ok">已啟用密碼鎖</span>
+      </h2>
+
+      <div id="defaultPwdWarnBox" class="default-pwd-warn" style="display:none;">
+        ⚠️ 目前仍在使用預設密碼（1234），建議立即於下方更改為專屬管理員密碼。
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div class="switch-label">啟用設定頁面密碼鎖</div>
+          <div class="switch-sub">開啟後，必須輸入正確密碼才能進入「設定」頁面修改打印機、同步網址或食材資料庫</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="cfgSecEnabled" onchange="saveSecurityToggles()" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div class="switch-label">離開設定頁面自動上鎖（建議開啟）</div>
+          <div class="switch-sub">切換回「打印」頁面後立即上鎖，下次進入設定需重新輸入密碼</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="cfgSecAutoLeave" onchange="saveSecurityToggles()" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="grid-2" style="margin-top: 12px;">
+        <div class="field-box" style="margin-bottom:0;">
+          <span class="field-label">設定頁閒置自動上鎖（忘記關頁防誤觸）</span>
+          <div class="input-wrap">
+            <select id="cfgSecIdleMinutes" onchange="saveSecurityToggles()">
+              <option value="0">不啟用閒置自動上鎖</option>
+              <option value="1">閒置 1 分鐘自動鎖定並返回打印</option>
+              <option value="3">閒置 3 分鐘自動鎖定並返回打印</option>
+              <option value="5">閒置 5 分鐘自動鎖定並返回打印</option>
+              <option value="10">閒置 10 分鐘自動鎖定並返回打印</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; font-size:13px; color:var(--md-text-muted);">
+          密碼支援 4 位以上數字或英數混合（例如 6868 或 mos2026），平板上可直接用數字鍵盤快速解鎖。
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #e6ebf5; margin: 16px 0;" />
+
+      <div class="sub-heading" style="margin-top:0;"><span>更改設定密碼</span></div>
+      <div class="grid-3">
+        <div class="field-box" style="margin-bottom:0;">
+          <span class="field-label">目前密碼</span>
+          <div class="input-wrap">
+            <input id="curPwdInput" type="password" placeholder="輸入目前密碼（預設 1234）" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field-box" style="margin-bottom:0;">
+          <span class="field-label">新密碼（至少 4 位）</span>
+          <div class="input-wrap">
+            <input id="newPwdInput" type="password" placeholder="輸入新密碼" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="field-box" style="margin-bottom:0;">
+          <span class="field-label">確認新密碼</span>
+          <div class="input-wrap">
+            <input id="confirmPwdInput" type="password" placeholder="再次輸入新密碼" autocomplete="new-password" onkeydown="if(event.key==='Enter') changeSettingsPassword()" />
+          </div>
+        </div>
+      </div>
+      <div style="margin-top: 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="changeSettingsPassword()">🔑 更新設定密碼</button>
+        <span id="pwdChangeMsg" style="font-size:13px; font-weight:600;"></span>
+      </div>
+    </div>
+
+    <!-- Card 1: Google Sheets Real-time Sync -->
+    <div class="card">
+      <h2>
+        <span>☁️ Google 試算表實時同步（支援 J 欄「一鍵列印分類」）</span>
+        <span id="settingsSyncBadge" class="sync-pill">尚未連接</span>
+      </h2>
+
+      <div class="chip-row" style="margin-bottom: 14px;">
+        <button class="chip" id="modeBtn1" onclick="setSyncMode('mode1')">模式 1：公開試算表網址（免寫程式・單向讀取）</button>
+        <button class="chip" id="modeBtn2" onclick="setSyncMode('mode2')">模式 2：Apps Script 網頁應用程式（雙向同步）</button>
+      </div>
+
+      <!-- Mode 1 Panel -->
+      <div id="syncMode1Panel">
+        <div class="grid-2">
+          <div class="field-box">
+            <span class="field-label">Google 試算表網址（須設為「知道連結的任何人皆可檢視」）</span>
+            <div class="input-wrap">
+              <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." oninput="saveSyncFields()" />
+            </div>
+          </div>
+          <div class="field-box">
+            <span class="field-label">工作表名稱（留空自動讀取第 1 個工作表）</span>
+            <div class="input-wrap">
+              <input id="sheetNameInput" type="text" placeholder="例如：工作表1" oninput="saveSyncFields()" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode 2 Panel -->
+      <div id="syncMode2Panel" style="display:none;">
+        <div class="field-box">
+          <span class="field-label">Apps Script 網頁應用程式網址（必須以 /exec 結尾）</span>
+          <div class="input-wrap">
+            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" oninput="saveSyncFields()" />
+            <button class="text-action-btn" onclick="openGasUrlInNewTab()">新分頁測試 ↗</button>
+          </div>
+        </div>
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">唯讀鎖定模式（建議現場平板開啟）</div>
+            <div class="switch-sub">開啟後僅從試算表同步更新，防止同事誤改或刪除雲端試算表資料</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="readOnlyToggle" onchange="saveSyncFields()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Common Sync Options -->
+      <div class="grid-2" style="margin-top: 10px;">
+        <div class="field-box" style="margin-bottom:0;">
+          <span class="field-label">自動輪詢實時更新間隔</span>
+          <div class="input-wrap">
+            <select id="pollIntervalSelect" onchange="saveSyncFields()">
+              <option value="0">關閉自動輪詢（手動同步）</option>
+              <option value="15">每 15 秒自動同步</option>
+              <option value="30">每 30 秒自動同步</option>
+              <option value="60">每 60 秒自動同步</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="syncFromGoogleSheet(true)">🔄 測試並立即同步</button>
+          <button class="btn btn-tonal btn-sm" onclick="exportCsvTemplate()">📄 匯出試算表範本 CSV</button>
+          <button class="btn btn-outlined btn-sm" onclick="toggleGasCode()">🛠️ 查看 / 複製新版 Code.gs (v2.2)</button>
+        </div>
+      </div>
+
+      <!-- Diagnostic Status Box -->
+      <div id="syncDiagBox" class="diag-box">尚未進行雲端同步。支援 Fetch + JSONP 雙引擎自動備援與 J 欄「一鍵列印分類」（如 雪櫃A,Setter）。</div>
+
+      <!-- Collapsible Code.gs Box -->
+      <div id="gasCodeContainer" style="display:none; margin-top: 14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <strong>新版 Apps Script（Code.gs v2.2）— 完整支援「一鍵列印分類」雙向同步</strong>
+          <button class="btn btn-primary btn-sm" onclick="copyGasCode()">📋 一鍵複製新版 Code.gs</button>
+        </div>
+        <pre id="gasCodePre" class="code-block"></pre>
+      </div>
+    </div>
+
+    <!-- Card 2: Printer & Label Configuration -->
+    <div class="card">
+      <h2>🖨️ 熱敏出單機與標籤排版設定</h2>
+      <div class="grid-3">
+        <div class="field-box">
+          <span class="field-label">打印機 IP 位址</span>
+          <div class="input-wrap"><input id="cfgIp" type="text" onchange="savePrinterSettings()" /></div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">連接埠（預設 9100）</span>
+          <div class="input-wrap"><input id="cfgPort" type="number" onchange="savePrinterSettings()" /></div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">字元編碼</span>
+          <div class="input-wrap">
+            <select id="cfgCharset" onchange="savePrinterSettings()">
+              <option value="Big5">Big5（繁體中文）</option>
+              <option value="GBK">GBK（簡體中文）</option>
+              <option value="UTF-8">UTF-8</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field-box">
+          <span class="field-label">紙張寬度</span>
+          <div class="input-wrap">
+            <select id="cfgPaperWidth" onchange="savePrinterSettings()">
+              <option value="58">58mm 熱敏紙</option>
+              <option value="80">80mm 熱敏紙</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">出紙方向</span>
+          <div class="input-wrap">
+            <select id="cfgOrientation" onchange="savePrinterSettings()">
+              <option value="90">90° 橫印（與實物圖一致）</option>
+              <option value="0">0° 標準直印</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">標籤字體大小</span>
+          <div class="input-wrap">
+            <select id="cfgFontSize" onchange="savePrinterSettings()">
+              <option value="sm">小</option>
+              <option value="md">中（標準）</option>
+              <option value="lg">大（易讀）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-heading"><span>打印方法（多選，模擬 4 種兼容驅動）</span></div>
+      <div class="chip-row" id="printMethodChips"></div>
+
+      <div class="switch-row">
+        <div class="switch-label">列印完成自動切紙（ESC/POS Partial Cut）</div>
+        <label class="toggle"><input type="checkbox" id="cfgAutoCut" onchange="savePrinterSettings()" /><span class="slider"></span></label>
+      </div>
+      <div class="switch-row">
+        <div class="switch-label">出紙模擬蜂鳴音效</div>
+        <label class="toggle"><input type="checkbox" id="cfgSound" onchange="savePrinterSettings()" /><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Card 3: Staff Management -->
+    <div class="card">
+      <h2>👤 製作人快捷名單</h2>
+      <div style="display:flex; gap:10px; max-width:440px;">
+        <div class="field-box" style="flex:1; margin-bottom:0;">
+          <span class="field-label">新增製作人</span>
+          <div class="input-wrap">
+            <input id="newStaffInput" type="text" placeholder="例如：alex" onkeydown="if(event.key==='Enter') addStaff()" />
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addStaff()">＋ 新增</button>
+      </div>
+      <div id="settingsStaffList" class="chip-row" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- Card 4: Ingredient Database Manager -->
+    <div class="card">
+      <h2>
+        <span>🥬 食材資料庫管理（<span id="dbCountSpan">32</span> 筆）</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="openIngredientModal(null)">＋ 新增食材</button>
+          <button class="btn btn-outlined btn-sm" onclick="exportJsonBackup()">匯出 JSON 備份</button>
+          <button class="btn btn-outlined btn-sm" onclick="document.getElementById('importJsonFile').click()">匯入 JSON</button>
+          <input id="importJsonFile" type="file" accept=".json" style="display:none;" onchange="importJsonBackup(event)" />
+          <button class="btn btn-danger btn-sm" onclick="resetDefaults()">重設預設 32 款</button>
+        </div>
+      </h2>
+
+      <div class="field-box" style="max-width:460px; margin-bottom:8px;">
+        <span class="field-label">快速篩選資料庫列表</span>
+        <div class="input-wrap">
+          <input id="dbSearchInput" type="text" placeholder="搜尋編號、分類、中英文名稱或一鍵列印分類（如 雪櫃A）..." oninput="renderDbTable()" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>編號</th>
+              <th>主分類</th>
+              <th>細項</th>
+              <th>中文名稱</th>
+              <th>英文名稱</th>
+              <th>保鮮規則</th>
+              <th>保存條件</th>
+              <th>份數</th>
+              <th>一鍵列印分類</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="dbTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<!-- Floating Batch Select Button (bottom-right pill) -->
+<button class="floating-batch-btn" id="floatingBatchBtn" onclick="openBatchModal()">
+  <span>📋 批次揀選</span>
+</button>
+
+<!-- ==================== MODAL: 一鍵分類列印確認清單 ==================== -->
+<div id="groupPrintModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="groupPrintModalTitle">⚡ 一鍵分類列印</h3>
+      <button class="text-action-btn" onclick="closeModal('groupPrintModal')">關閉 ✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="groupPrintMeta" style="font-size:13.5px; color:var(--md-text-muted); margin-bottom:12px;"></div>
+      <div id="groupPrintList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <span id="groupPrintTotalHint" style="margin-right:auto; font-weight:700; color:var(--md-primary);">共 0 項（0 張）</span>
+      <button class="btn btn-tonal btn-sm" onclick="browserPrintGroupModal()">🖨️ 瀏覽器實印全部</button>
+      <button class="btn btn-outlined btn-sm" onclick="closeModal('groupPrintModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmPrintGroupModal()">⚡ 一次過列印全部</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 批次揀選 ==================== -->
+<div id="batchModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 批次揀選打印</h3>
+      <button class="text-action-btn" onclick="closeModal('batchModal')">關閉 ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="sub-heading" style="margin-top:0;"><span>依「一鍵列印分類」快速全選</span></div>
+      <div id="batchQuickGroupChips" class="chip-scroll"></div>
+      <div class="sub-heading"><span>依食材分類篩選</span></div>
+      <div id="batchCatChips" class="chip-scroll"></div>
+      <div id="batchSubChips" class="chip-scroll"></div>
+      <div id="batchList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <span id="batchTotalHint" style="margin-right:auto; font-weight:600; color:var(--md-primary);">已選 0 項（共 0 張）</span>
+      <button class="btn btn-outlined btn-sm" onclick="closeModal('batchModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="printBatchSelection()">🖨️ 批次打印已選項目</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 睇標籤大小 & ESC/POS ==================== -->
+<div id="sizeModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📏 睇標籤大小（1:1 比例尺與 ESC/POS 位元組）</h3>
+      <button class="text-action-btn" onclick="closeModal('sizeModal')">關閉 ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="chip-row">
+        <button class="chip" id="szOrient90" onclick="updateSizeOpt('orientation', '90')">90° 橫印</button>
+        <button class="chip" id="szOrient0" onclick="updateSizeOpt('orientation', '0')">0° 直印</button>
+        <button class="chip" id="szW58" onclick="updateSizeOpt('paperWidth', '58')">58mm 紙寬</button>
+        <button class="chip" id="szW80" onclick="updateSizeOpt('paperWidth', '80')">80mm 紙寬</button>
+        <button class="chip" id="szFsm" onclick="updateSizeOpt('fontSize', 'sm')">字體：小</button>
+        <button class="chip" id="szFmd" onclick="updateSizeOpt('fontSize', 'md')">字體：中</button>
+        <button class="chip" id="szFlg" onclick="updateSizeOpt('fontSize', 'lg')">字體：大</button>
+      </div>
+      <div class="ruler-stage">
+        <div id="rulerBar" class="ruler-bar" style="width: 219px;">
+          <span>0mm</span><span>29mm</span><span>58mm</span>
+        </div>
+        <div id="sizePreviewPaper"></div>
+      </div>
+      <div class="sub-heading" style="margin-top:16px;"><span>產生的 ESC/POS Raw Hex 指令預覽</span></div>
+      <pre id="escPosHexPre" class="code-block" style="max-height:160px;"></pre>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-tonal btn-sm" onclick="browserPrintCurrent()">🖨️ 呼叫瀏覽器列印此標籤</button>
+      <button class="btn btn-primary btn-sm" onclick="closeModal('sizeModal')">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 新增／編輯食材 ==================== -->
+<div id="ingModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="ingModalTitle">新增食材</h3>
+      <button class="text-action-btn" onclick="closeModal('ingModal')">關閉 ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-2">
+        <div class="field-box">
+          <span class="field-label">編號 ID（留空自動產生）</span>
+          <div class="input-wrap"><input id="fId" type="text" placeholder="如：Mos-033" /></div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">預設打印份數</span>
+          <div class="input-wrap"><input id="fCopies" type="number" min="1" max="50" value="1" /></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field-box">
+          <span class="field-label">主分類（例如：蔬菜、醬汁、飲品）</span>
+          <div class="input-wrap"><input id="fCat" type="text" list="catDatalist" placeholder="輸入或選擇主分類" /></div>
+          <datalist id="catDatalist"></datalist>
+        </div>
+        <div class="field-box">
+          <span class="field-label">細項（例如：切絲/切片配菜、沙律醬）</span>
+          <div class="input-wrap"><input id="fSub" type="text" list="subDatalist" placeholder="輸入或選擇細項" /></div>
+          <datalist id="subDatalist"></datalist>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field-box">
+          <span class="field-label">中文食材名稱 *</span>
+          <div class="input-wrap"><input id="fZh" type="text" placeholder="例如：椰菜絲" /></div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">英文食材名稱</span>
+          <div class="input-wrap"><input id="fEn" type="text" placeholder="例如：Shredded Cabbage" /></div>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field-box">
+          <span class="field-label">到期計算模式</span>
+          <div class="input-wrap">
+            <select id="fExpMode">
+              <option value="hours">小時數（hours）</option>
+              <option value="days">天數（days）</option>
+              <option value="today_time">當日指定時間（today_time）</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">保鮮數值（如 24、3 或 23:00）</span>
+          <div class="input-wrap"><input id="fExpVal" type="text" placeholder="24 或 23:00" /></div>
+        </div>
+        <div class="field-box">
+          <span class="field-label">保存條件</span>
+          <div class="input-wrap"><input id="fStorage" type="text" placeholder="冷藏 0-4°C" /></div>
+        </div>
+      </div>
+
+      <div class="field-box" style="margin-bottom:6px;">
+        <span class="field-label">一鍵列印分類（多個分類請用逗號分隔，如：雪櫃A,Setter）</span>
+        <div class="input-wrap"><input id="fQuickGroup" type="text" placeholder="例如：雪櫃A,Setter" /></div>
+      </div>
+      <div class="sub-heading" style="margin-top:4px;"><span>點擊下方快速加入／移除現有分類：</span></div>
+      <div id="modalGroupQuickTags" class="chip-row"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outlined btn-sm" onclick="closeModal('ingModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveIngredientFromModal()">💾 儲存食材</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 設定頁面密碼驗證 ==================== -->
+<div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+  <div id="authModalBox" class="modal auth-modal">
+    <div class="modal-header">
+      <h3>🔒 輸入設定密碼</h3>
+      <button class="text-action-btn" onclick="closeAuthModal()">取消 ✕</button>
+    </div>
+    <div class="modal-body" style="padding-top:16px;">
+      <div class="auth-icon-badge">🔐</div>
+      <p class="auth-subtitle">此頁面受密碼保護，請輸入管理員密碼以進入「設定」</p>
+
+      <div class="field-box" style="margin-bottom:6px;">
+        <span class="field-label">管理員密碼（支援數字鍵盤或鍵盤輸入）</span>
+        <div class="input-wrap">
+          <input id="authPasswordInput" type="password" placeholder="請輸入密碼" autocomplete="off" onkeydown="if(event.key==='Enter') submitAuthPassword()" />
+          <button type="button" class="text-action-btn" id="toggleAuthEyeBtn" onclick="toggleAuthPwdVisibility()">顯示</button>
+        </div>
+      </div>
+
+      <div id="authErrorMsg" class="auth-error-msg"></div>
+
+      <!-- Touch-friendly POS Numeric Keypad -->
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" onclick="appendPinDigit('1')">1</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('2')">2</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('3')">3</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('4')">4</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('5')">5</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('6')">6</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('7')">7</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('8')">8</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('9')">9</button>
+        <button type="button" class="pin-key action-key" onclick="clearPinInput()">清除</button>
+        <button type="button" class="pin-key" onclick="appendPinDigit('0')">0</button>
+        <button type="button" class="pin-key action-key" onclick="backspacePinInput()">⌫</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outlined btn-sm" onclick="closeAuthModal()">取消</button>
+      <button class="btn btn-primary btn-sm" id="authSubmitBtn" onclick="submitAuthPassword()">🔓 解鎖進入設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Area for Real Browser Printing -->
+<div id="browserPrintArea" style="display:none;"></div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script>
+/* =========================================================
+   1. DEFAULT DATA (32 items aligned with Mos-001 ~ Mos-032 + 一鍵列印分類)
+   ========================================================= */
+const DEFAULT_INGREDIENTS = [
+  { id:"Mos-001", category:"蔬菜", subcategory:"切絲/切片配菜", nameZh:"椰菜絲", nameEn:"Shredded Cabbage", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"雪櫃A,Setter" },
+  { id:"Mos-002", category:"蔬菜", subcategory:"沙律生菜", nameZh:"生菜片", nameEn:"Lettuce Leaves", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"Setter" },
+  { id:"Mos-003", category:"蔬菜", subcategory:"切絲/切片配菜", nameZh:"蕃茄片", nameEn:"Tomato Slices", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"雪櫃B" },
+  { id:"Mos-004", category:"蔬菜", subcategory:"切絲/切片配菜", nameZh:"洋蔥絲", nameEn:"Sliced Onions", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-005", category:"蔬菜", subcategory:"果片/香草", nameZh:"檸檬片", nameEn:"Lemon Slices", expiryMode:"today_time", expiryValue:"23:00", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-006", category:"蔬菜", subcategory:"切絲/切片配菜", nameZh:"青瓜片", nameEn:"Cucumber Slices", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-007", category:"蔬菜", subcategory:"沙律生菜", nameZh:"雜菜沙律", nameEn:"Mixed Salad Greens", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-008", category:"醬汁", subcategory:"沙律醬/美乃滋", nameZh:"千島醬", nameEn:"Thousand Island Dressing", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-009", category:"醬汁", subcategory:"燒烤/照燒醬", nameZh:"照燒醬", nameEn:"Teriyaki Sauce", expiryMode:"days", expiryValue:"5", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-010", category:"醬汁", subcategory:"沙律醬/美乃滋", nameZh:"他他醬", nameEn:"Tartar Sauce", expiryMode:"days", expiryValue:"2", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-011", category:"醬汁", subcategory:"湯底/肉醬", nameZh:"特製肉醬", nameEn:"House Meat Sauce", expiryMode:"days", expiryValue:"2", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-012", category:"醬汁", subcategory:"辣味醬汁", nameZh:"辣味蛋黃醬", nameEn:"Spicy Mayo", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-013", category:"醬汁", subcategory:"沙律醬/美乃滋", nameZh:"蒜蓉美乃滋", nameEn:"Garlic Mayo", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-014", category:"醬汁", subcategory:"燒烤/照燒醬", nameZh:"黑椒汁", nameEn:"Black Pepper Sauce", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-015", category:"飲品", subcategory:"茶底", nameZh:"紅茶底", nameEn:"Black Tea Base", expiryMode:"hours", expiryValue:"12", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-016", category:"飲品", subcategory:"茶底", nameZh:"綠茶底", nameEn:"Green Tea Base", expiryMode:"hours", expiryValue:"12", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-017", category:"飲品", subcategory:"咖啡/奶類", nameZh:"已開封鮮奶", nameEn:"Opened Fresh Milk", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-018", category:"飲品", subcategory:"果汁/糖漿", nameZh:"鮮榨檸檬汁", nameEn:"Fresh Lemon Juice", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-019", category:"飲品", subcategory:"茶底", nameZh:"抹茶濃縮液", nameEn:"Matcha Concentrate", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-020", category:"飲品", subcategory:"果汁/糖漿", nameZh:"黑糖糖漿", nameEn:"Brown Sugar Syrup", expiryMode:"days", expiryValue:"7", storage:"常溫", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-021", category:"肉類與海鮮", subcategory:"牛肉/豬肉", nameZh:"已解凍牛肉扒", nameEn:"Thawed Beef Patty", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-022", category:"肉類與海鮮", subcategory:"禽類", nameZh:"醃製雞扒", nameEn:"Marinated Chicken Fillet", expiryMode:"hours", expiryValue:"48", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-023", category:"肉類與海鮮", subcategory:"牛肉/豬肉", nameZh:"煙肉片", nameEn:"Bacon Strips", expiryMode:"days", expiryValue:"3", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-024", category:"肉類與海鮮", subcategory:"海鮮", nameZh:"脆炸魚柳", nameEn:"Crispy Fish Fillet", expiryMode:"hours", expiryValue:"24", storage:"冷凍 -18°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-025", category:"蛋奶與芝士", subcategory:"芝士", nameZh:"車打芝士片", nameEn:"Cheddar Cheese Slices", expiryMode:"days", expiryValue:"5", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-026", category:"蛋奶與芝士", subcategory:"蛋類", nameZh:"已攪蛋液", nameEn:"Liquid Egg Mix", expiryMode:"hours", expiryValue:"12", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-027", category:"蛋奶與芝士", subcategory:"忌廉/奶製品", nameZh:"打發忌廉", nameEn:"Whipped Cream", expiryMode:"hours", expiryValue:"24", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-028", category:"麵包與主食", subcategory:"麵包", nameZh:"已解凍漢堡包", nameEn:"Thawed Burger Buns", expiryMode:"hours", expiryValue:"48", storage:"常溫", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-029", category:"麵包與主食", subcategory:"飯麵主食", nameZh:"熟珍珠米飯", nameEn:"Cooked Pearl Rice", expiryMode:"today_time", expiryValue:"23:00", storage:"保溫", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-030", category:"炸物與小食", subcategory:"湯品", nameZh:"粟米忌廉湯", nameEn:"Cream of Corn Soup", expiryMode:"today_time", expiryValue:"22:30", storage:"保溫", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-031", category:"醃料與乾貨", subcategory:"醃漬配料", nameZh:"酸黃瓜片", nameEn:"Pickled Gherkins", expiryMode:"days", expiryValue:"7", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" },
+  { id:"Mos-032", category:"醃料與乾貨", subcategory:"粉漿/乾貨", nameZh:"天婦羅粉漿", nameEn:"Tempura Batter", expiryMode:"hours", expiryValue:"6", storage:"冷藏 0-4°C", defaultCopies:1, quickPrintGroup:"" }
+];
+
+const PRINT_METHOD_OPTIONS = [
+  { id:"escpos_text", label:"ESC/POS 文字" },
+  { id:"escpos_rot90", label:"ESC/POS 90°橫印" },
+  { id:"escpos_raster", label:"點陣圖防缺字" },
+  { id:"tspl_label", label:"TSPL 標籤指令" }
+];
+
+const GAS_CODE_TEMPLATE = `/**
+ * 食材標籤打印系統 - Google Apps Script 雙向同步後端 (v2.2)
+ * 更新重點：完整支援 J 欄「一鍵列印分類」（如：雪櫃A,Setter）雙向讀取與寫回！
+ * 1. 自動相容「工作表1」或任何第一個工作表
+ * 2. 使用 getDisplayValues() 避免 23:00 被轉為 1899 年日期物件
+ * 3. 支援 Fetch JSON 與 JSONP (?callback=...) 雙模式，本機 HTML 檔也能直接讀取
+ * 4. 使用 LockService 防止多台平板同時寫入衝突
+ * 部署設定：部署 > 管理部署作業 > 鉛筆 > 版本選「建立新版本」> 誰可以存取「所有人」> 部署
+ */
+
+var FIELD_DEFS = [
+  { key: 'id',              aliases: ['id', '編號'] },
+  { key: 'category',        aliases: ['category', '主分類', '分類'] },
+  { key: 'subcategory',     aliases: ['subcategory', '細項', '子分類'] },
+  { key: 'nameZh',          aliases: ['nameZh', '中文名稱', '食材名稱'] },
+  { key: 'nameEn',          aliases: ['nameEn', '英文名稱'] },
+  { key: 'expiryMode',      aliases: ['expiryMode', '到期模式'] },
+  { key: 'expiryValue',     aliases: ['expiryValue', '保鮮數值', '保鮮期'] },
+  { key: 'storage',         aliases: ['storage', '保存條件'] },
+  { key: 'defaultCopies',   aliases: ['defaultCopies', '預設份數'] },
+  { key: 'quickPrintGroup', aliases: ['一鍵列印分類', 'quickPrintGroup', '列印分類', '批次分類'] }
+];
+
+var DEFAULT_SHEET_HEADERS = [
+  'id', 'category', 'subcategory', 'nameZh', 'nameEn',
+  'expiryMode', 'expiryValue', 'storage', 'defaultCopies', '一鍵列印分類'
+];
+
+function getMainSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName('工作表1') || ss.getSheetByName('Ingredients') || ss.getSheets()[0];
+}
+
+function getStaffSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName('Staff') || ss.getSheetByName('製作人') || null;
+}
+
+function findHeaderIndex_(hdr, aliases, fallbackIdx) {
+  for (var a = 0; a < aliases.length; a++) {
+    var target = aliases[a].toLowerCase();
+    for (var i = 0; i < hdr.length; i++) {
+      if (hdr[i].toLowerCase() === target) return i;
+    }
+  }
+  return fallbackIdx;
+}
+
+function buildOutput_(obj, callback) {
+  var json = JSON.stringify(obj);
+  if (callback && /^[a-zA-Z0-9_$.]+$/.test(callback)) {
+    return ContentService
+      .createTextOutput(callback + '(' + json + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService
+    .createTextOutput(json)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function readAllData_() {
+  var sheet = getMainSheet_();
+  var values = sheet.getDataRange().getDisplayValues();
+  var items = [];
+  if (values.length > 1) {
+    var hdr = values[0].map(function(h) { return String(h).trim(); });
+    for (var r = 1; r < values.length; r++) {
+      var row = values[r];
+      var hasContent = row.some(function(cell) { return String(cell).trim() !== ''; });
+      if (!hasContent) continue;
+      var item = {};
+      for (var f = 0; f < FIELD_DEFS.length; f++) {
+        var def = FIELD_DEFS[f];
+        var idx = findHeaderIndex_(hdr, def.aliases, f);
+        var val = (idx >= 0 && idx < row.length) ? row[idx] : '';
+        item[def.key] = String(val).trim();
+      }
+      if (!item.nameZh && !item.nameEn) continue;
+      if (!item.id) item.id = 'ROW-' + (r + 1);
+      item.defaultCopies = parseInt(item.defaultCopies, 10) || 1;
+      items.push(item);
+    }
+  }
+
+  var staff = null;
+  var staffSheet = getStaffSheet_();
+  if (staffSheet) {
+    var sVals = staffSheet.getDataRange().getDisplayValues();
+    staff = [];
+    for (var i = 1; i < sVals.length; i++) {
+      var name = String(sVals[i][0] || '').trim();
+      if (name) staff.push(name);
+    }
+  }
+
+  return {
+    ok: true,
+    version: '2.2',
+    sheetName: sheet.getName(),
+    updatedAt: new Date().toISOString(),
+    count: items.length,
+    items: items,
+    staff: staff
+  };
+}
+
+function doGet(e) {
+  var cb = (e && e.parameter && e.parameter.callback) ? e.parameter.callback : '';
+  try {
+    return buildOutput_(readAllData_(), cb);
+  } catch (err) {
+    return buildOutput_({ ok: false, error: String(err) }, cb);
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    var body = JSON.parse(e.postData.contents || '{}');
+    var action = body.action || 'upsert';
+    var sheet = getMainSheet_();
+
+    if (action === 'upsert' && body.item) {
+      var it = body.item;
+      var values = sheet.getDataRange().getDisplayValues();
+      if (values.length === 0) {
+        sheet.appendRow(DEFAULT_SHEET_HEADERS);
+        values = [DEFAULT_SHEET_HEADERS];
+      }
+      var hdr = values[0].map(function(h) { return String(h).trim(); });
+      if (hdr.length < 10) {
+        sheet.getRange(1, 10).setValue('一鍵列印分類');
+        hdr[9] = '一鍵列印分類';
+      }
+      var colCount = Math.max(hdr.length, 10);
+      var rowData = new Array(colCount);
+      for (var k = 0; k < colCount; k++) rowData[k] = '';
+
+      for (var f = 0; f < FIELD_DEFS.length; f++) {
+        var def = FIELD_DEFS[f];
+        var idx = findHeaderIndex_(hdr, def.aliases, f);
+        if (idx >= 0 && idx < colCount) {
+          rowData[idx] = it[def.key] !== undefined ? String(it[def.key]) : '';
+        }
+      }
+
+      var idColIdx = findHeaderIndex_(hdr, FIELD_DEFS[0].aliases, 0);
+      var foundRow = -1;
+      for (var r = 1; r < values.length; r++) {
+        if (String(values[r][idColIdx] || '').trim() === String(it.id).trim()) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+      if (foundRow > 0) {
+        sheet.getRange(foundRow, 1, 1, colCount).setValues([rowData]);
+      } else {
+        sheet.appendRow(rowData);
+      }
+    } else if (action === 'delete' && body.id) {
+      var vals = sheet.getDataRange().getDisplayValues();
+      for (var i = vals.length - 1; i >= 1; i--) {
+        if (String(vals[i][0] || '').trim() === String(body.id).trim()) {
+          sheet.deleteRow(i + 1);
+          break;
+        }
+      }
+    }
+    return buildOutput_(readAllData_(), '');
+  } catch (err) {
+    return buildOutput_({ ok: false, error: String(err) }, '');
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}`;
+
+/* =========================================================
+   2. STATE & STORAGE
+   ========================================================= */
+/* Pure-JS SHA-256 (works reliably on file://, http://, https://) */
+const PWD_SALT = 'FOOD_LABEL_SALT_V4:';
+const DEFAULT_PWD_HASH = '9818a3c3d4b820b1321f2f7a6451b0980a35df80218ce03264ec572c905de67e';
+
+function sha256Hex(asciiStr) {
+  const utf8 = unescape(encodeURIComponent(asciiStr));
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const bytes = [];
+  for (let i = 0; i < utf8.length; i++) bytes.push(utf8.charCodeAt(i));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  const hiLen = Math.floor(bitLen / 0x100000000);
+  const loLen = bitLen >>> 0;
+  bytes.push((hiLen>>>24)&255,(hiLen>>>16)&255,(hiLen>>>8)&255,hiLen&255);
+  bytes.push((loLen>>>24)&255,(loLen>>>16)&255,(loLen>>>8)&255,loLen&255);
+
+  const rrot = (x, n) => (x >>> n) | (x << (32 - n));
+  const W = new Array(64);
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      W[i] = ((bytes[offset+i*4]<<24)|(bytes[offset+i*4+1]<<16)|(bytes[offset+i*4+2]<<8)|bytes[offset+i*4+3]) >>> 0;
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rrot(W[i-15], 7) ^ rrot(W[i-15], 18) ^ (W[i-15] >>> 3);
+      const s1 = rrot(W[i-2], 17) ^ rrot(W[i-2], 19) ^ (W[i-2] >>> 10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+      const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+  }
+  return H.map(v => v.toString(16).padStart(8, '0')).join('');
+}
+
+function hashPassword(pwd) {
+  return sha256Hex(PWD_SALT + String(pwd));
+}
+
+const STORAGE_KEY = 'food_label_printer_state_v3';
+
+let state = {
+  ingredients: JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS)),
+  staff: ['ken', 'kitty', 'rony'],
+  recentIds: ['Mos-001', 'Mos-005', 'Mos-002'],
+  selectedId: 'Mos-001',
+  maker: 'ken',
+  filterCategory: '全部',
+  filterSubcategory: '全部細項',
+  instantGroupPrint: false,
+  tileInstantPrint: true,   // NEW: Tap grid tile -> directly print!
+  gridCols: 2,              // NEW: 2 (large POS tiles), 3 (standard), 4 (compact)
+  tileCopies: {},           // Per-tile temporary copies override { id: qty }
+  printer: {
+    ip: '192.168.1.141',
+    port: 9100,
+    charset: 'Big5',
+    paperWidth: '58',
+    orientation: '90',
+    fontSize: 'md',
+    methods: ['escpos_raster', 'escpos_rot90'],
+    autoCut: true,
+    sound: true,
+    online: true
+  },
+  sync: {
+    mode: 'mode2',
+    sheetUrl: '',
+    sheetName: '工作表1',
+    gasUrl: '',
+    readOnly: false,
+    pollSeconds: 0,
+    lastSyncText: ''
+  },
+  security: {
+    enabled: true,
+    autoLockOnLeave: true,
+    idleLockMinutes: 3,
+    passwordHash: DEFAULT_PWD_HASH,
+    isDefaultPassword: true
+  }
+};
+
+let settingsUnlocked = false;
+let failedAuthAttempts = 0;
+let authCooldownUntil = 0;
+let idleLockTimer = null;
+
+let printedHistory = [];
+let editingIngId = null;
+let pollTimer = null;
+let batchFilterCat = '全部';
+let batchFilterSub = '全部細項';
+let batchSelection = {};
+let activeGroupName = '';
+let activeGroupRows = [];
+let flashTimers = {};
+
+function parseGroupTags(str) {
+  if (!str) return [];
+  return String(str)
+    .split(/[,，、;；\n]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function getAllQuickPrintGroups() {
+  const map = new Map();
+  state.ingredients.forEach(item => {
+    const tags = parseGroupTags(item.quickPrintGroup);
+    tags.forEach(tag => {
+      if (!map.has(tag)) map.set(tag, []);
+      map.get(tag).push(item);
+    });
+  });
+  return map;
+}
+
+function getTileCopies(item) {
+  if (!item) return 1;
+  const v = state.tileCopies && state.tileCopies[item.id];
+  return Math.max(1, Math.min(99, parseInt(v, 10) || item.defaultCopies || 1));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (Array.isArray(saved.ingredients) && saved.ingredients.length) {
+      const hasAnyGroup = saved.ingredients.some(i => i.quickPrintGroup && String(i.quickPrintGroup).trim() !== '');
+      state.ingredients = saved.ingredients.map(item => {
+        let g = item.quickPrintGroup !== undefined ? String(item.quickPrintGroup) : '';
+        if (!hasAnyGroup && (!saved.sync || !saved.sync.lastSyncText)) {
+          const def = DEFAULT_INGREDIENTS.find(d => d.id === item.id);
+          if (def && def.quickPrintGroup) g = def.quickPrintGroup;
+        }
+        return Object.assign({}, item, { quickPrintGroup: g });
+      });
+    }
+    if (Array.isArray(saved.staff) && saved.staff.length) state.staff = saved.staff;
+    if (Array.isArray(saved.recentIds)) state.recentIds = saved.recentIds;
+    if (saved.selectedId) state.selectedId = saved.selectedId;
+    if (typeof saved.maker === 'string') state.maker = saved.maker;
+    if (typeof saved.instantGroupPrint === 'boolean') state.instantGroupPrint = saved.instantGroupPrint;
+    if (typeof saved.tileInstantPrint === 'boolean') state.tileInstantPrint = saved.tileInstantPrint;
+    if ([2, 3, 4].includes(saved.gridCols)) state.gridCols = saved.gridCols;
+    if (saved.tileCopies && typeof saved.tileCopies === 'object') state.tileCopies = saved.tileCopies;
+    if (saved.printer) state.printer = Object.assign({}, state.printer, saved.printer);
+    if (saved.sync) state.sync = Object.assign({}, state.sync, saved.sync);
+    if (saved.security && typeof saved.security === 'object') {
+      state.security = Object.assign({}, state.security, saved.security);
+      if (!state.security.passwordHash) {
+        state.security.passwordHash = DEFAULT_PWD_HASH;
+        state.security.isDefaultPassword = true;
+      }
+    }
+  } catch (e) {
+    console.warn('localStorage load failed:', e);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('localStorage save failed:', e);
+  }
+}
+
+/* =========================================================
+   3. DATE & EXPIRY CALCULATOR
+   ========================================================= */
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function formatLabelDate(d) {
+  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function computeExpiryDate(now, item) {
+  const exp = new Date(now.getTime());
+  const mode = (item.expiryMode || 'hours').toLowerCase().trim();
+  const val = String(item.expiryValue || '24').trim();
+
+  if (mode === 'days') {
+    const days = parseFloat(val) || 1;
+    exp.setTime(exp.getTime() + days * 24 * 60 * 60 * 1000);
+  } else if (mode === 'today_time') {
+    const m = val.match(/^(\d{1,2}):(\d{2})$/);
+    if (m) {
+      exp.setHours(parseInt(m[1], 10), parseInt(m[2], 10), 0, 0);
+      if (exp.getTime() <= now.getTime()) {
+        exp.setDate(exp.getDate() + 1);
+      }
+    } else {
+      exp.setHours(23, 0, 0, 0);
+    }
+  } else {
+    const hrs = parseFloat(val) || 24;
+    exp.setTime(exp.getTime() + hrs * 60 * 60 * 1000);
+  }
+  return exp;
+}
+
+function describeExpiryRule(item) {
+  const mode = (item.expiryMode || 'hours').toLowerCase();
+  if (mode === 'days') return `+${item.expiryValue} 天`;
+  if (mode === 'today_time') return `當日 ${item.expiryValue}`;
+  return `+${item.expiryValue} 小時`;
+}
+
+function getSelectedItem() {
+  return state.ingredients.find(i => i.id === state.selectedId) || state.ingredients[0] || DEFAULT_INGREDIENTS[0];
+}
+
+/* =========================================================
+   4. QUICK GROUP BATCH PRINT UI & LOGIC
+   ========================================================= */
+function onToggleInstantGroup(checked) {
+  state.instantGroupPrint = !!checked;
+  saveState();
+  showToast(checked ? '⚡ 已開啟「點選分類即印」：點選分類立刻一次過出單' : '已切換為「先預覽確認清單」模式');
+}
+
+function onToggleTileInstantPrint(checked) {
+  state.tileInstantPrint = !!checked;
+  saveState();
+  updateGridHeaderUI();
+  renderIngredientGrid();
+  showToast(checked ? '⚡ 方格已設為「按一下直接列印」' : '已切換為「先點選預覽，再按右方列印掣」模式');
+}
+
+function setGridCols(cols) {
+  state.gridCols = cols;
+  saveState();
+  updateGridHeaderUI();
+  renderIngredientGrid();
+}
+
+function updateGridHeaderUI() {
+  document.getElementById('tileInstantPrintToggle').checked = !!state.tileInstantPrint;
+  document.getElementById('tileModeLabel').textContent = state.tileInstantPrint
+    ? '⚡ 按一下方格直接列印（免再按列印掣）'
+    : '👁️ 預覽模式（按方格選取，再按右方列印）';
+
+  [2, 3, 4].forEach(n => {
+    const btn = document.getElementById('colBtn' + n);
+    if (btn) btn.classList.toggle('active', state.gridCols === n);
+  });
+}
+
+function renderQuickGroupBar() {
+  document.getElementById('instantGroupToggle').checked = !!state.instantGroupPrint;
+  const bar = document.getElementById('quickGroupBar');
+  const groups = getAllQuickPrintGroups();
+
+  if (groups.size === 0) {
+    bar.innerHTML = `<span style="font-size:13px; color:var(--md-text-muted);">尚未設定「一鍵列印分類」。請在試算表 J 欄填入例如 <strong>雪櫃A,Setter</strong> 並按同步，或在「設定」頁編輯食材。</span>`;
+    return;
+  }
+
+  let html = '';
+  groups.forEach((items, groupName) => {
+    const totalCopies = items.reduce((sum, it) => sum + getTileCopies(it), 0);
+    html += `
+      <button class="group-print-btn" onclick="triggerQuickGroupPrint('${escapeJs(groupName)}')" title="自動尋找「${escapeHtml(groupName)}」全部 ${items.length} 項商品並一次過列印">
+        <span>🖨️ ${escapeHtml(groupName)}</span>
+        <span class="group-count-pill">${items.length} 項 / ${totalCopies} 張</span>
+      </button>`;
+  });
+  bar.innerHTML = html;
+}
+
+function triggerQuickGroupPrint(groupName) {
+  const groups = getAllQuickPrintGroups();
+  const matched = groups.get(groupName) || [];
+  if (!matched.length) return showToast(`「${groupName}」目前沒有對應商品`);
+
+  if (state.instantGroupPrint) {
+    let totalLabels = 0;
+    const batchEntries = [];
+    matched.forEach(item => {
+      const qty = getTileCopies(item);
+      printItemToDesk(item, qty);
+      batchEntries.push({ item, copies: qty });
+      totalLabels += qty;
+    });
+    if (!sendBatchToAndroidPrinter(batchEntries, `「${groupName}」共 ${totalLabels} 張`)) {
+      showToast(`⚡ 已一次過列印「${groupName}」：共 ${matched.length} 款食材、${totalLabels} 張標籤`);
+    }
+    return;
+  }
+
+  activeGroupName = groupName;
+  activeGroupRows = matched.map(item => ({
+    item,
+    copies: getTileCopies(item),
+    checked: true
+  }));
+  renderGroupPrintModal();
+  document.getElementById('groupPrintModal').classList.add('open');
+}
+
+function renderGroupPrintModal() {
+  document.getElementById('groupPrintModalTitle').textContent = `⚡ 一鍵列印分類：${activeGroupName}`;
+  const now = new Date();
+  document.getElementById('groupPrintMeta').textContent =
+    `已自動從資料庫找到 ${activeGroupRows.length} 款屬於「${activeGroupName}」的食材（製作人：${state.maker || '未填寫'}，製作時間：${formatLabelDate(now)}）。可微調份數或取消勾選後一次過出單：`;
+
+  document.getElementById('groupPrintList').innerHTML = activeGroupRows.map((row, idx) => {
+    const it = row.item;
+    const expStr = formatLabelDate(computeExpiryDate(now, it));
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid #d7e2f8; border-radius:10px; background:${row.checked ? '#f0f6ff' : '#f8fafc'}; opacity:${row.checked ? 1 : 0.6};">
+        <label style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer;">
+          <input type="checkbox" ${row.checked ? 'checked' : ''} onchange="toggleGroupRow(${idx}, this.checked)" style="width:18px; height:18px;" />
+          <div>
+            <div style="font-weight:700; font-size:15px;">${escapeHtml(it.nameZh)} ${it.nameEn ? '/ ' + escapeHtml(it.nameEn) : ''}</div>
+            <div style="font-size:12.5px; color:#5a5f6d;">${escapeHtml(it.category)}・有效至：<strong>${expStr}</strong>（${describeExpiryRule(it)}）</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="paper-mini-btn" onclick="adjGroupRowCopies(${idx}, -1)">−</button>
+          <span style="min-width:24px; text-align:center; font-weight:700;">${row.copies}</span>
+          <button class="paper-mini-btn" onclick="adjGroupRowCopies(${idx}, 1)">+</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  const selectedRows = activeGroupRows.filter(r => r.checked && r.copies > 0);
+  const totalCopies = selectedRows.reduce((s, r) => s + r.copies, 0);
+  document.getElementById('groupPrintTotalHint').textContent = `已選 ${selectedRows.length} 款食材（共 ${totalCopies} 張標籤）`;
+}
+
+function toggleGroupRow(idx, checked) {
+  if (!activeGroupRows[idx]) return;
+  activeGroupRows[idx].checked = checked;
+  renderGroupPrintModal();
+}
+
+function adjGroupRowCopies(idx, delta) {
+  if (!activeGroupRows[idx]) return;
+  activeGroupRows[idx].copies = Math.max(1, Math.min(50, activeGroupRows[idx].copies + delta));
+  activeGroupRows[idx].checked = true;
+  renderGroupPrintModal();
+}
+
+function confirmPrintGroupModal() {
+  const selectedRows = activeGroupRows.filter(r => r.checked && r.copies > 0);
+  if (!selectedRows.length) return showToast('請至少勾選一項商品');
+  let total = 0;
+  const batchEntries = [];
+  selectedRows.forEach(r => {
+    printItemToDesk(r.item, r.copies);
+    batchEntries.push({ item: r.item, copies: r.copies });
+    total += r.copies;
+  });
+  closeModal('groupPrintModal');
+  if (!sendBatchToAndroidPrinter(batchEntries, `「${activeGroupName}」共 ${total} 張`)) {
+    showToast(`⚡ 已一次過列印「${activeGroupName}」：${selectedRows.length} 款食材、共 ${total} 張標籤`);
+  }
+}
+
+function browserPrintGroupModal() {
+  const selectedRows = activeGroupRows.filter(r => r.checked && r.copies > 0);
+  if (!selectedRows.length) return showToast('請至少勾選一項商品');
+  const now = new Date();
+  const blocks = [];
+  selectedRows.forEach(r => {
+    const lines = buildLabelLines(r.item, now);
+    for (let i = 0; i < r.copies; i++) blocks.push(lines);
+  });
+  browserPrintMultipleLabels(blocks);
+}
+
+/* =========================================================
+   5. POS GRID MENU & PRINT TAB RENDERING
+   ========================================================= */
+function updateSettingsTabLabel() {
+  const btn = document.getElementById('settingsTabBtn');
+  if (!btn) return;
+  if (!state.security.enabled) {
+    btn.textContent = '設定';
+  } else if (settingsUnlocked) {
+    btn.textContent = '🔓 設定（已解鎖）';
+  } else {
+    btn.textContent = '🔒 設定';
+  }
+}
+
+function clearIdleLockTimer() {
+  if (idleLockTimer) {
+    clearTimeout(idleLockTimer);
+    idleLockTimer = null;
+  }
+}
+
+function resetIdleLockTimer() {
+  clearIdleLockTimer();
+  const settingsActive = document.getElementById('tab-settings').classList.contains('active');
+  const mins = parseInt(state.security.idleLockMinutes, 10) || 0;
+  if (state.security.enabled && settingsUnlocked && settingsActive && mins > 0) {
+    idleLockTimer = setTimeout(() => {
+      lockSettingsAndLeave('⏱️ 設定頁閒置逾時，已自動上鎖並返回打印頁');
+    }, mins * 60 * 1000);
+  }
+}
+
+function lockSettingsAndLeave(customMsg) {
+  settingsUnlocked = false;
+  clearIdleLockTimer();
+  activateTabInternal('print');
+  updateSettingsTabLabel();
+  showToast(customMsg || '🔒 已鎖定設定頁面');
+}
+
+function activateTabInternal(tab) {
+  document.querySelectorAll('.top-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+  document.getElementById('floatingBatchBtn').style.display = tab === 'print' ? 'inline-flex' : 'none';
+  if (tab === 'settings') {
+    renderSettingsUI();
+    renderDbTable();
+    resetIdleLockTimer();
+  } else {
+    clearIdleLockTimer();
+  }
+  updateSettingsTabLabel();
+}
+
+function switchTab(tab) {
+  if (tab === 'settings') {
+    if (state.security.enabled && !settingsUnlocked) {
+      openAuthModal();
+      return;
+    }
+    activateTabInternal('settings');
+    return;
+  }
+  // Leaving settings tab -> auto-lock if enabled
+  const wasInSettings = document.getElementById('tab-settings').classList.contains('active');
+  if (wasInSettings && state.security.enabled && state.security.autoLockOnLeave) {
+    settingsUnlocked = false;
+  }
+  activateTabInternal('print');
+}
+
+function openAuthModal() {
+  const inp = document.getElementById('authPasswordInput');
+  inp.value = '';
+  inp.type = 'password';
+  document.getElementById('toggleAuthEyeBtn').textContent = '顯示';
+  document.getElementById('authErrorMsg').textContent = '';
+  document.getElementById('authModal').classList.add('open');
+  setTimeout(() => { try { inp.focus(); } catch (_) {} }, 60);
+}
+
+function closeAuthModal() {
+  document.getElementById('authModal').classList.remove('open');
+  document.getElementById('authPasswordInput').value = '';
+  document.getElementById('authErrorMsg').textContent = '';
+}
+
+function toggleAuthPwdVisibility() {
+  const inp = document.getElementById('authPasswordInput');
+  const btn = document.getElementById('toggleAuthEyeBtn');
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    btn.textContent = '隱藏';
+  } else {
+    inp.type = 'password';
+    btn.textContent = '顯示';
+  }
+}
+
+function appendPinDigit(d) {
+  const inp = document.getElementById('authPasswordInput');
+  if (inp.value.length < 24) {
+    inp.value += d;
+    document.getElementById('authErrorMsg').textContent = '';
+  }
+}
+
+function clearPinInput() {
+  document.getElementById('authPasswordInput').value = '';
+  document.getElementById('authErrorMsg').textContent = '';
+}
+
+function backspacePinInput() {
+  const inp = document.getElementById('authPasswordInput');
+  inp.value = inp.value.slice(0, -1);
+}
+
+function playErrorTone() {
+  if (!state.printer.sound) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, ctx.currentTime);
+    gain.gain.setValueAtTime(0.07, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.19);
+  } catch (_) {}
+}
+
+function triggerAuthShake() {
+  const box = document.getElementById('authModalBox');
+  box.classList.remove('shake');
+  void box.offsetWidth;
+  box.classList.add('shake');
+}
+
+function submitAuthPassword() {
+  const now = Date.now();
+  const errEl = document.getElementById('authErrorMsg');
+  if (now < authCooldownUntil) {
+    const sec = Math.ceil((authCooldownUntil - now) / 1000);
+    errEl.textContent = `錯誤次數過多，請等待 ${sec} 秒後再試`;
+    triggerAuthShake();
+    playErrorTone();
+    return;
+  }
+
+  const inp = document.getElementById('authPasswordInput');
+  const entered = inp.value;
+  if (!entered) {
+    errEl.textContent = '請輸入密碼';
+    triggerAuthShake();
+    return;
+  }
+
+  if (hashPassword(entered) === state.security.passwordHash) {
+    failedAuthAttempts = 0;
+    settingsUnlocked = true;
+    closeAuthModal();
+    activateTabInternal('settings');
+    playBeepSound();
+    showToast('🔓 密碼正確，已進入設定頁面');
+  } else {
+    failedAuthAttempts += 1;
+    inp.value = '';
+    triggerAuthShake();
+    playErrorTone();
+    if (failedAuthAttempts >= 5) {
+      authCooldownUntil = Date.now() + 15000;
+      failedAuthAttempts = 0;
+      errEl.textContent = '連續輸入錯誤 5 次，已暫時鎖定 15 秒';
+    } else {
+      errEl.textContent = `密碼錯誤，請重試（剩餘 ${5 - failedAuthAttempts} 次嘗試機會）`;
+    }
+  }
+}
+
+function saveSecurityToggles() {
+  const enabled = document.getElementById('cfgSecEnabled').checked;
+  const autoLeave = document.getElementById('cfgSecAutoLeave').checked;
+  const idleMins = parseInt(document.getElementById('cfgSecIdleMinutes').value, 10) || 0;
+
+  state.security.enabled = enabled;
+  state.security.autoLockOnLeave = autoLeave;
+  state.security.idleLockMinutes = idleMins;
+  saveState();
+  renderSecurityUI();
+  resetIdleLockTimer();
+  showToast(enabled ? '🔐 已更新密碼保護設定' : '⚠️ 已關閉設定頁面密碼鎖');
+}
+
+function changeSettingsPassword() {
+  const cur = document.getElementById('curPwdInput').value;
+  const np = document.getElementById('newPwdInput').value;
+  const cp = document.getElementById('confirmPwdInput').value;
+  const msgEl = document.getElementById('pwdChangeMsg');
+
+  if (!cur) {
+    msgEl.style.color = 'var(--md-danger)';
+    msgEl.textContent = '請輸入目前密碼';
+    return;
+  }
+  if (hashPassword(cur) !== state.security.passwordHash) {
+    msgEl.style.color = 'var(--md-danger)';
+    msgEl.textContent = '目前密碼不正確';
+    playErrorTone();
+    return;
+  }
+  if (np.length < 4) {
+    msgEl.style.color = 'var(--md-danger)';
+    msgEl.textContent = '新密碼長度必須至少 4 位';
+    return;
+  }
+  if (np !== cp) {
+    msgEl.style.color = 'var(--md-danger)';
+    msgEl.textContent = '兩次輸入的新密碼不一致';
+    return;
+  }
+
+  state.security.passwordHash = hashPassword(np);
+  state.security.isDefaultPassword = (np === '1234');
+  state.security.enabled = true;
+  saveState();
+
+  document.getElementById('curPwdInput').value = '';
+  document.getElementById('newPwdInput').value = '';
+  document.getElementById('confirmPwdInput').value = '';
+  msgEl.style.color = 'var(--md-success)';
+  msgEl.textContent = '✅ 密碼已成功更新！';
+  renderSecurityUI();
+  showToast('🔑 設定密碼已更新');
+}
+
+function renderSecurityUI() {
+  const sec = state.security;
+  document.getElementById('cfgSecEnabled').checked = !!sec.enabled;
+  document.getElementById('cfgSecAutoLeave').checked = !!sec.autoLockOnLeave;
+  document.getElementById('cfgSecIdleMinutes').value = String(sec.idleLockMinutes || 0);
+  document.getElementById('defaultPwdWarnBox').style.display = (sec.enabled && sec.isDefaultPassword) ? 'block' : 'none';
+
+  const badge = document.getElementById('secStatusBadge');
+  badge.textContent = sec.enabled ? '🔐 已啟用密碼鎖' : '⚠️ 未啟用密碼鎖';
+  badge.className = 'sync-pill ' + (sec.enabled ? 'ok' : 'err');
+
+  const banner = document.getElementById('settingsLockBanner');
+  banner.style.display = sec.enabled ? 'flex' : 'none';
+  const idleTxt = sec.idleLockMinutes > 0 ? `・閒置 ${sec.idleLockMinutes} 分鐘自動上鎖` : '';
+  const leaveTxt = sec.autoLockOnLeave ? '離開設定頁會自動上鎖' : '切換分頁時保持解鎖（需手動點鎖定）';
+  document.getElementById('lockBannerSub').textContent = `${leaveTxt}${idleTxt}`;
+
+  updateSettingsTabLabel();
+}
+
+function getFilteredIngredients() {
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  return state.ingredients.filter(it => {
+    if (state.filterCategory !== '全部' && it.category !== state.filterCategory) return false;
+    if (state.filterCategory !== '全部' && state.filterSubcategory !== '全部細項' && it.subcategory !== state.filterSubcategory) return false;
+    if (!q) return true;
+    const hay = `${it.id} ${it.category} ${it.subcategory} ${it.nameZh} ${it.nameEn} ${it.storage} ${it.quickPrintGroup || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderCategories() {
+  const cats = ['全部', ...Array.from(new Set(state.ingredients.map(i => i.category).filter(Boolean)))];
+  if (!cats.includes(state.filterCategory)) state.filterCategory = '全部';
+
+  const catEl = document.getElementById('categoryChips');
+  catEl.innerHTML = cats.map(c => {
+    const count = c === '全部' ? state.ingredients.length : state.ingredients.filter(i => i.category === c).length;
+    return `<button class="chip ${state.filterCategory === c ? 'active' : ''}" onclick="setCategory('${escapeJs(c)}')">${escapeHtml(c)} (${count})</button>`;
+  }).join('');
+
+  const subWrap = document.getElementById('subcategoryWrap');
+  if (state.filterCategory === '全部') {
+    subWrap.style.display = 'none';
+    state.filterSubcategory = '全部細項';
+  } else {
+    const subs = ['全部細項', ...Array.from(new Set(
+      state.ingredients.filter(i => i.category === state.filterCategory).map(i => i.subcategory).filter(Boolean)
+    ))];
+    if (!subs.includes(state.filterSubcategory)) state.filterSubcategory = '全部細項';
+    subWrap.style.display = subs.length > 1 ? 'block' : 'none';
+    document.getElementById('subcategoryChips').innerHTML = subs.map(s =>
+      `<button class="chip sub-chip ${state.filterSubcategory === s ? 'active' : ''}" onclick="setSubcategory('${escapeJs(s)}')">${escapeHtml(s)}</button>`
+    ).join('');
+  }
+}
+
+function setCategory(c) {
+  state.filterCategory = c;
+  state.filterSubcategory = '全部細項';
+  renderFilteredControls();
+}
+
+function setSubcategory(s) {
+  state.filterSubcategory = s;
+  renderFilteredControls();
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  renderFilteredControls();
+}
+
+function renderIngredientGrid() {
+  const grid = document.getElementById('ingredientGrid');
+  grid.className = 'ingredient-grid' + (state.gridCols === 3 ? ' cols-3' : state.gridCols === 4 ? ' cols-4' : '');
+
+  const list = getFilteredIngredients();
+  document.getElementById('filterCountLabel').textContent = `顯示 ${list.length} / ${state.ingredients.length} 項`;
+
+  if (list.length === 0) {
+    grid.innerHTML = `<div class="grid-empty" style="grid-column:1/-1;">找不到符合條件的食材，請嘗試其他關鍵字或切換分類</div>`;
+    return;
+  }
+
+  const now = new Date();
+  const compactClass = state.gridCols === 4 ? ' compact' : '';
+
+  grid.innerHTML = list.map(it => {
+    const qty = getTileCopies(it);
+    const isSel = it.id === state.selectedId;
+    const expShort = formatLabelDate(computeExpiryDate(now, it));
+    const tags = parseGroupTags(it.quickPrintGroup);
+    const tapLabel = state.tileInstantPrint ? `🖨️ 一按即印` : (isSel ? `已選取` : `點選`);
+
+    return `
+      <div class="ing-tile${compactClass}${isSel ? ' selected' : ''}" id="tile_${escapeHtml(it.id)}" onclick="onTileTap('${escapeJs(it.id)}')">
+        <div>
+          <div class="tile-top">
+            <div>
+              <div class="tile-name-zh">${escapeHtml(it.nameZh)}</div>
+              ${it.nameEn ? `<div class="tile-name-en">${escapeHtml(it.nameEn)}</div>` : ''}
+            </div>
+            <span class="tile-tap-hint" id="tileHint_${escapeHtml(it.id)}">${tapLabel}</span>
+          </div>
+
+          <div class="tile-middle">
+            <div class="tile-expiry-row">
+              <span class="tile-exp-badge">${escapeHtml(describeExpiryRule(it))}</span>
+              <span class="tile-storage-badge">至 ${expShort}</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:3px;">
+              ${it.storage ? `<span class="tile-storage-badge">${escapeHtml(it.storage)}</span>` : ''}
+              ${tags.map(t => `<span class="group-tag">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="tile-footer" onclick="event.stopPropagation()">
+          <div class="tile-stepper">
+            <button type="button" class="tile-step-btn" onclick="adjustTileQty(event, '${escapeJs(it.id)}', -1)" aria-label="減少份數">−</button>
+            <span class="tile-qty-display" id="tileQty_${escapeHtml(it.id)}">${qty} 張</span>
+            <button type="button" class="tile-step-btn" onclick="adjustTileQty(event, '${escapeJs(it.id)}', 1)" aria-label="增加份數">+</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function adjustTileQty(ev, id, delta) {
+  ev.stopPropagation();
+  const item = state.ingredients.find(i => i.id === id);
+  if (!item) return;
+  const next = Math.max(1, Math.min(50, getTileCopies(item) + delta));
+  state.tileCopies[id] = next;
+  state.selectedId = id;
+  saveState();
+
+  const qtyEl = document.getElementById('tileQty_' + id);
+  if (qtyEl) qtyEl.textContent = next + ' 張';
+  renderQuickGroupBar();
+  renderPreview();
+}
+
+function flashTileFeedback(id, qty) {
+  const tile = document.getElementById('tile_' + id);
+  const hint = document.getElementById('tileHint_' + id);
+  if (!tile) return;
+  tile.classList.add('printed-flash');
+  if (hint) hint.textContent = `✓ 已印 ×${qty}`;
+  if (flashTimers[id]) clearTimeout(flashTimers[id]);
+  flashTimers[id] = setTimeout(() => {
+    tile.classList.remove('printed-flash');
+    if (hint) hint.textContent = state.tileInstantPrint ? '🖨️ 一按即印' : (state.selectedId === id ? '已選取' : '點選');
+  }, 950);
+}
+
+function onTileTap(id) {
+  const item = state.ingredients.find(i => i.id === id);
+  if (!item) return;
+
+  // Highlight selected tile without re-rendering the whole scroll position
+  document.querySelectorAll('.ing-tile.selected').forEach(el => el.classList.remove('selected'));
+  state.selectedId = id;
+  const tileEl = document.getElementById('tile_' + id);
+  if (tileEl) tileEl.classList.add('selected');
+
+  saveState();
+  renderPreview();
+
+  if (state.tileInstantPrint) {
+    const qty = getTileCopies(item);
+    printItemToDesk(item, qty);
+    recordRecent(item.id);
+    flashTileFeedback(id, qty);
+    if (!sendBatchToAndroidPrinter([{ item, copies: qty }], `${item.nameZh} × ${qty} 張`)) {
+      showToast(`⚡ 已直接列印：${item.nameZh} × ${qty} 張`);
+    }
+  } else {
+    showToast(`已選取「${item.nameZh}」，可按右側「重印目前預覽」出單`);
+  }
+}
+
+function renderFilteredControls() {
+  const q = document.getElementById('searchInput').value;
+  document.getElementById('clearSearchBtn').style.display = q ? 'inline-block' : 'none';
+
+  renderQuickGroupBar();
+  renderCategories();
+  updateGridHeaderUI();
+  renderIngredientGrid();
+  renderRecentChips();
+  renderStaffChips();
+  renderPreview();
+}
+
+function renderRecentChips() {
+  const el = document.getElementById('recentChips');
+  const recentItems = state.recentIds
+    .map(id => state.ingredients.find(i => i.id === id))
+    .filter(Boolean);
+  const display = recentItems.length ? recentItems : state.ingredients.slice(0, 4);
+  el.innerHTML = display.map(it => {
+    const label = it.nameZh;
+    return `<button class="chip ${it.id === state.selectedId ? 'active' : ''}" onclick="onTileTap('${escapeJs(it.id)}')">🖨️ ${escapeHtml(label)}</button>`;
+  }).join('');
+}
+
+function renderStaffChips() {
+  document.getElementById('makerInput').value = state.maker;
+  document.getElementById('staffChips').innerHTML = state.staff.map(name =>
+    `<button class="chip ${state.maker === name ? 'active' : ''}" onclick="onMakerChange('${escapeJs(name)}')">👤 ${escapeHtml(name)}</button>`
+  ).join('');
+}
+
+function onMakerChange(val) {
+  state.maker = val;
+  document.getElementById('makerInput').value = val;
+  saveState();
+  renderStaffChips();
+  renderPreview();
+}
+
+function buildLabelLines(item, now) {
+  const exp = computeExpiryDate(now, item);
+  const foodName = item.nameEn ? `${item.nameZh} / ${item.nameEn}` : item.nameZh;
+  return [
+    `食材：${foodName}`,
+    `製作人：${state.maker || '未填寫'}`,
+    `製作：${formatLabelDate(now)}`,
+    `有效至：${formatLabelDate(exp)}`
+  ];
+}
+
+function renderPreview() {
+  const item = getSelectedItem();
+  if (!item) return;
+  const now = new Date();
+  const lines = buildLabelLines(item, now);
+  const qty = getTileCopies(item);
+
+  document.getElementById('pvFood').textContent = lines[0];
+  document.getElementById('pvMaker').textContent = lines[1];
+  document.getElementById('pvMade').textContent = lines[2];
+  document.getElementById('pvExpiry').textContent = lines[3];
+  document.getElementById('reprintQtySpan').textContent = qty;
+
+  const mCount = state.printer.methods.length;
+  document.getElementById('pvSummary').textContent =
+    `${item.category}・${item.subcategory || '一般'}・${item.storage || '冷藏'}・×${qty}・${mCount}/4 種打印方法`;
+
+  const tags = parseGroupTags(item.quickPrintGroup);
+  document.getElementById('pvGroupLine').innerHTML = tags.length
+    ? `一鍵列印分類：${tags.map(t => `<span class="group-tag">${escapeHtml(t)}</span>`).join('')}`
+    : `一鍵列印分類：<span style="color:#94a3b8;">未分組</span>`;
+
+  const dotClass = state.printer.online ? 'status-dot' : 'status-dot offline';
+  const statusText = state.printer.online ? '狀態正常' : '離線／逾時';
+  document.getElementById('pvConnStatus').innerHTML =
+    `<span class="${dotClass}"></span>已連線 ${escapeHtml(state.printer.ip)}:${state.printer.port}，${statusText}`;
+
+  document.getElementById('deskOrientLabel').textContent = state.printer.orientation === '90' ? '90° 橫印' : '0° 直印';
+  updateSyncBadges();
+}
+
+/* =========================================================
+   6. PRINTING, AUDIO, DESK SIMULATOR & ESC/POS HEX
+   ========================================================= */
+function playBeepSound() {
+  if (!state.printer.sound) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1480, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.13);
+  } catch (_) {}
+}
+
+function recordRecent(id) {
+  state.recentIds = [id, ...state.recentIds.filter(x => x !== id)].slice(0, 6);
+  saveState();
+  renderRecentChips();
+}
+
+function executePrintSelected() {
+  const item = getSelectedItem();
+  if (!item) return showToast('請先選擇食材');
+  const copies = getTileCopies(item);
+  printItemToDesk(item, copies);
+  recordRecent(item.id);
+  flashTileFeedback(item.id, copies);
+  if (!sendBatchToAndroidPrinter([{ item, copies }], `${item.nameZh} × ${copies} 張`)) {
+    showToast(`已送出列印：${item.nameZh} × ${copies} 張（${state.printer.ip}）`);
+  }
+}
+
+function printItemToDesk(item, copies) {
+  const now = new Date();
+  const lines = buildLabelLines(item, now);
+  playBeepSound();
+  for (let i = 0; i < copies; i++) {
+    printedHistory.unshift({
+      uid: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      lines,
+      orientation: state.printer.orientation,
+      paperWidth: state.printer.paperWidth,
+      fontSize: state.printer.fontSize
+    });
+  }
+  printedHistory = printedHistory.slice(0, 24);
+  renderDesk();
+}
+
+function renderDesk() {
+  const desk = document.getElementById('deskSurface');
+  if (printedHistory.length === 0) {
+    desk.innerHTML = `<div class="desk-empty">直接點一下上方任何食材方格，或按「一鍵分類列印（如雪櫃A）」，熱敏標籤紙會即時出紙</div>`;
+    return;
+  }
+  desk.innerHTML = printedHistory.map(p => {
+    const cls = [
+      'thermal-paper',
+      p.orientation === '90' ? 'rotate90' : 'upright',
+      p.paperWidth === '80' ? 'w80' : 'w58',
+      'paper-font-' + (p.fontSize || 'md')
+    ].join(' ');
+    return `
+      <div class="${cls}">
+        ${p.lines.map(l => `<div class="paper-line">${escapeHtml(l)}</div>`).join('')}
+        <div class="paper-actions">
+          <button class="paper-mini-btn" onclick="browserPrintUid('${p.uid}')">列印</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleOrientationQuick() {
+  state.printer.orientation = state.printer.orientation === '90' ? '0' : '90';
+  saveState();
+  renderPreview();
+  if (printedHistory.length) {
+    printedHistory.forEach(p => p.orientation = state.printer.orientation);
+    renderDesk();
+  }
+}
+
+function clearPrintedDesk() {
+  printedHistory = [];
+  renderDesk();
+}
+
+function testPrinterConnection() {
+  showToast(`正在測試連線 ${state.printer.ip}:${state.printer.port}...`);
+  if (isAndroidNative()) {
+    const reqId = 'tc_' + (__androidReqSeq++);
+    __androidPending[reqId] = (ok, msg) => {
+      state.printer.online = !!ok;
+      saveState();
+      renderPreview();
+      if (ok) {
+        playBeepSound();
+        showToast(`✅ ${msg}`);
+      } else {
+        playErrorTone();
+        showToast(`❌ 連線失敗：${msg}`);
+      }
+    };
+    window.AndroidPrinter.testConnection(reqId, state.printer.ip, parseInt(state.printer.port, 10) || 9100);
+    return;
+  }
+  setTimeout(() => {
+    state.printer.online = true;
+    saveState();
+    renderPreview();
+    playBeepSound();
+    showToast(`✅ 模擬連線成功：${state.printer.ip}:${state.printer.port}（安裝 Android APK 後將直連 TCP 9100）`);
+  }, 450);
+}
+
+function buildEscPosHex(lines) {
+  const bytes = [0x1B, 0x40, 0x1C, 0x26];
+  if (state.printer.orientation === '90') {
+    bytes.push(0x1B, 0x56, 0x01);
+  }
+  const encoder = new TextEncoder();
+  lines.forEach(line => {
+    encoder.encode(line + '\n').forEach(b => bytes.push(b));
+  });
+  bytes.push(0x1B, 0x64, 0x03);
+  if (state.printer.autoCut) {
+    bytes.push(0x1D, 0x56, 0x42, 0x00);
+  }
+  return bytes.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+}
+
+function browserPrintMultipleLabels(labelBlocks) {
+  const area = document.getElementById('browserPrintArea');
+  area.style.display = 'block';
+  const widthMm = state.printer.paperWidth === '80' ? '76mm' : '54mm';
+  area.innerHTML = labelBlocks.map((lines, idx) => `
+    <div class="${idx < labelBlocks.length - 1 ? 'print-page-break' : ''}" style="width:${widthMm}; font-family:'Courier New', 'PingFang HK', monospace; font-size:14px; font-weight:700; line-height:1.45; color:#000;">
+      ${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
+    </div>`).join('');
+  window.print();
+  setTimeout(() => { area.style.display = 'none'; }, 300);
+}
+
+function browserPrintCurrent() {
+  browserPrintMultipleLabels([buildLabelLines(getSelectedItem(), new Date())]);
+}
+
+function browserPrintUid(uid) {
+  const found = printedHistory.find(p => p.uid === uid);
+  if (found) browserPrintMultipleLabels([found.lines]);
+}
+
+/* =========================================================
+   7. VOICE INPUT & VOICE PRINT
+   ========================================================= */
+function startVoiceInput(target) {
+  if (isAndroidNative()) {
+    window.AndroidPrinter.startVoice(target);
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return showToast('此瀏覽器不支援語音辨識（建議使用 Chrome 或 Android App）');
+  const rec = new SR();
+  rec.lang = 'zh-HK';
+  rec.interimResults = false;
+  showToast('🎙️ 請開始說話...');
+  rec.onresult = (ev) => {
+    const text = (ev.results[0][0].transcript || '').trim();
+    if (target === 'search') {
+      document.getElementById('searchInput').value = text;
+      renderFilteredControls();
+      showToast(`語音搜尋：「${text}」`);
+    } else if (target === 'maker') {
+      onMakerChange(text);
+      showToast(`製作人已設為：「${text}」`);
+    }
+  };
+  rec.onerror = (e) => showToast(`語音辨識失敗：${e.error}`);
+  rec.start();
+}
+
+function startVoicePrint() {
+  if (isAndroidNative()) {
+    window.AndroidPrinter.startVoice('print');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return showToast('此瀏覽器不支援語音打印（請用 Chrome 測試）');
+  const rec = new SR();
+  rec.lang = 'zh-HK';
+  showToast('🎙️ 請說出分類（如「雪櫃A」）或食材名稱（如「椰菜絲」）...');
+  rec.onresult = (ev) => {
+    const spokenRaw = (ev.results[0][0].transcript || '').trim();
+    const spoken = spokenRaw.toLowerCase().replace(/\s+/g, '');
+
+    const groups = getAllQuickPrintGroups();
+    for (const [gName, items] of groups.entries()) {
+      const normG = gName.toLowerCase().replace(/\s+/g, '');
+      if (spoken.includes(normG) || normG.includes(spoken)) {
+        let total = 0;
+        items.forEach(it => {
+          const qty = getTileCopies(it);
+          printItemToDesk(it, qty);
+          total += qty;
+        });
+        showToast(`🎙️ 語音匹配分類「${gName}」，已一次過列印 ${items.length} 款食材（共 ${total} 張）`);
+        return;
+      }
+    }
+
+    const match = state.ingredients.find(it =>
+      it.nameZh.toLowerCase().includes(spoken) ||
+      spoken.includes(it.nameZh.toLowerCase()) ||
+      (it.nameEn && it.nameEn.toLowerCase().includes(spoken))
+    );
+    if (match) {
+      state.selectedId = match.id;
+      const qty = getTileCopies(match);
+      printItemToDesk(match, qty);
+      recordRecent(match.id);
+      renderFilteredControls();
+      flashTileFeedback(match.id, qty);
+      showToast(`🎙️ 語音列印：${match.nameZh} × ${qty} 張`);
+    } else {
+      showToast(`聽見「${spokenRaw}」，但找不到對應分類或食材`);
+    }
+  };
+  rec.onerror = (e) => showToast(`語音辨識中斷：${e.error}`);
+  rec.start();
+}
+
+/* =========================================================
+   8. BATCH SELECT & SIZE PREVIEW MODALS
+   ========================================================= */
+function openBatchModal() {
+  batchFilterCat = '全部';
+  batchFilterSub = '全部細項';
+  batchSelection = {};
+  renderBatchModal();
+  document.getElementById('batchModal').classList.add('open');
+}
+
+function selectBatchByGroup(groupName) {
+  const groups = getAllQuickPrintGroups();
+  const items = groups.get(groupName) || [];
+  items.forEach(it => {
+    batchSelection[it.id] = batchSelection[it.id] || getTileCopies(it);
+  });
+  renderBatchModal();
+  showToast(`已勾選「${groupName}」全部 ${items.length} 款食材`);
+}
+
+function renderBatchModal() {
+  const groups = getAllQuickPrintGroups();
+  const gEl = document.getElementById('batchQuickGroupChips');
+  if (groups.size === 0) {
+    gEl.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">（尚無一鍵列印分類）</span>`;
+  } else {
+    let gHtml = '';
+    groups.forEach((items, gName) => {
+      gHtml += `<button class="chip active" onclick="selectBatchByGroup('${escapeJs(gName)}')">＋ 全選「${escapeHtml(gName)}」(${items.length})</button>`;
+    });
+    gEl.innerHTML = gHtml;
+  }
+
+  const cats = ['全部', ...Array.from(new Set(state.ingredients.map(i => i.category).filter(Boolean)))];
+  document.getElementById('batchCatChips').innerHTML = cats.map(c =>
+    `<button class="chip ${batchFilterCat === c ? 'active' : ''}" onclick="batchFilterCat='${escapeJs(c)}';batchFilterSub='全部細項';renderBatchModal();">${escapeHtml(c)}</button>`
+  ).join('');
+
+  const subEl = document.getElementById('batchSubChips');
+  if (batchFilterCat === '全部') {
+    subEl.innerHTML = '';
+  } else {
+    const subs = ['全部細項', ...Array.from(new Set(state.ingredients.filter(i => i.category === batchFilterCat).map(i => i.subcategory).filter(Boolean)))];
+    subEl.innerHTML = subs.map(s =>
+      `<button class="chip sub-chip ${batchFilterSub === s ? 'active' : ''}" onclick="batchFilterSub='${escapeJs(s)}';renderBatchModal();">${escapeHtml(s)}</button>`
+    ).join('');
+  }
+
+  const list = state.ingredients.filter(it => {
+    if (batchFilterCat !== '全部' && it.category !== batchFilterCat) return false;
+    if (batchFilterCat !== '全部' && batchFilterSub !== '全部細項' && it.subcategory !== batchFilterSub) return false;
+    return true;
+  });
+
+  document.getElementById('batchList').innerHTML = list.map(it => {
+    const checked = batchSelection[it.id] > 0;
+    const qty = batchSelection[it.id] || getTileCopies(it);
+    const tags = parseGroupTags(it.quickPrintGroup);
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:10px; background:${checked ? '#edf2ff' : '#fff'};">
+        <label style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer;">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBatchItem('${escapeJs(it.id)}', this.checked)" style="width:18px; height:18px;" />
+          <div>
+            <div style="font-weight:700;">${escapeHtml(it.nameZh)} ${it.nameEn ? '/ ' + escapeHtml(it.nameEn) : ''}</div>
+            <div style="font-size:12px; color:#64748b;">
+              ${escapeHtml(it.category)}・${escapeHtml(it.subcategory || '')}・${describeExpiryRule(it)}
+              ${tags.map(t => `<span class="group-tag">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="paper-mini-btn" onclick="adjBatchQty('${escapeJs(it.id)}', -1)">−</button>
+          <span style="min-width:22px; text-align:center; font-weight:700;">${qty}</span>
+          <button class="paper-mini-btn" onclick="adjBatchQty('${escapeJs(it.id)}', 1)">+</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  updateBatchSummary();
+}
+
+function toggleBatchItem(id, checked) {
+  if (checked) {
+    const item = state.ingredients.find(i => i.id === id);
+    batchSelection[id] = getTileCopies(item);
+  } else {
+    delete batchSelection[id];
+  }
+  renderBatchModal();
+}
+
+function adjBatchQty(id, delta) {
+  const cur = batchSelection[id] || 0;
+  const next = Math.max(0, Math.min(50, cur + delta));
+  if (next === 0) delete batchSelection[id];
+  else batchSelection[id] = next;
+  renderBatchModal();
+}
+
+function updateBatchSummary() {
+  const ids = Object.keys(batchSelection);
+  const total = ids.reduce((s, id) => s + batchSelection[id], 0);
+  document.getElementById('batchTotalHint').textContent = `已選 ${ids.length} 項（共 ${total} 張）`;
+}
+
+function printBatchSelection() {
+  const ids = Object.keys(batchSelection);
+  if (!ids.length) return showToast('請先勾選至少一項食材');
+  let total = 0;
+  const batchEntries = [];
+  ids.forEach(id => {
+    const item = state.ingredients.find(i => i.id === id);
+    if (item) {
+      printItemToDesk(item, batchSelection[id]);
+      batchEntries.push({ item, copies: batchSelection[id] });
+      total += batchSelection[id];
+    }
+  });
+  closeModal('batchModal');
+  if (!sendBatchToAndroidPrinter(batchEntries, `批次 ${ids.length} 款共 ${total} 張`)) {
+    showToast(`✅ 批次打印完成：共 ${ids.length} 種食材、${total} 張標籤`);
+  }
+}
+
+function openSizeModal() {
+  renderSizeModal();
+  document.getElementById('sizeModal').classList.add('open');
+}
+
+function updateSizeOpt(key, val) {
+  state.printer[key] = val;
+  saveState();
+  renderPreview();
+  renderSizeModal();
+}
+
+function renderSizeModal() {
+  const p = state.printer;
+  document.getElementById('szOrient90').classList.toggle('active', p.orientation === '90');
+  document.getElementById('szOrient0').classList.toggle('active', p.orientation === '0');
+  document.getElementById('szW58').classList.toggle('active', p.paperWidth === '58');
+  document.getElementById('szW80').classList.toggle('active', p.paperWidth === '80');
+  document.getElementById('szFsm').classList.toggle('active', p.fontSize === 'sm');
+  document.getElementById('szFmd').classList.toggle('active', p.fontSize === 'md');
+  document.getElementById('szFlg').classList.toggle('active', p.fontSize === 'lg');
+
+  const ruler = document.getElementById('rulerBar');
+  const pxWidth = p.paperWidth === '80' ? 302 : 219;
+  ruler.style.width = pxWidth + 'px';
+  ruler.innerHTML = p.paperWidth === '80'
+    ? '<span>0mm</span><span>40mm</span><span>80mm</span>'
+    : '<span>0mm</span><span>29mm</span><span>58mm</span>';
+
+  const lines = buildLabelLines(getSelectedItem(), new Date());
+  const cls = [
+    'thermal-paper',
+    p.orientation === '90' ? 'rotate90' : 'upright',
+    p.paperWidth === '80' ? 'w80' : 'w58',
+    'paper-font-' + p.fontSize
+  ].join(' ');
+  document.getElementById('sizePreviewPaper').innerHTML = `
+    <div class="${cls}" style="animation:none;">
+      ${lines.map(l => `<div class="paper-line">${escapeHtml(l)}</div>`).join('')}
+    </div>`;
+
+  document.getElementById('escPosHexPre').textContent = buildEscPosHex(lines);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+/* =========================================================
+   9. GOOGLE SHEETS REAL-TIME SYNC (FETCH + JSONP FALLBACK)
+   ========================================================= */
+function normalizeGasUrl(raw) {
+  let u = (raw || '').trim();
+  if (!u) return { ok: false, error: '尚未輸入 Apps Script 網頁應用程式網址。' };
+  if (u.includes('docs.google.com/spreadsheets')) {
+    return { ok: false, error: '偵測到您貼入的是「Google 試算表網址」，而非 Apps Script 網址。\n若想直接貼試算表網址，請切換上方「模式 1」；若用模式 2，請貼入以 /exec 結尾的網頁應用程式網址。' };
+  }
+  if (u.endsWith('/dev')) {
+    return { ok: false, error: '偵測到 /dev 測試網址，外部無法匿名存取。請在 Apps Script 部署畫面複製以 /exec 結尾的正式網址。' };
+  }
+  if (u.endsWith('/edit') || u.includes('/projects/')) {
+    return { ok: false, error: '偵測到 Apps Script 編輯器網址。請點右上角「部署 > 新增部署作業」並複製 /exec 網址。' };
+  }
+  u = u.replace(/\/macros\/u\/\d+\/s\//i, '/macros/s/');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(\?.*)?$/i.test(u)) {
+    return { ok: false, error: '網址格式不正確，標準格式應為：\nhttps://script.google.com/macros/s/AKfycb.../exec' };
+  }
+  return { ok: true, url: u.split('?')[0] };
+}
+
+function extractSheetId(raw) {
+  const m = (raw || '').trim().match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return m ? m[1] : null;
+}
+
+function jsonpRequest(url, timeoutMs = 12000) {
+  return new Promise((resolve, reject) => {
+    const cbName = '__gsCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('JSONP 連線逾時（請確認網路暢通，且已設為「所有人」存取）'));
+    }, timeoutMs);
+
+    window[cbName] = (data) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('JSONP 腳本載入被拒絕（常見原因：Apps Script 尚未部署為「所有人」或回傳登入頁而非 JSONP）'));
+    };
+
+    const sep = url.includes('?') ? '&' : '?';
+    script.src = `${url}${sep}callback=${cbName}&_ts=${Date.now()}`;
+    document.head.appendChild(script);
+  });
+}
+
+function gvizJsonpRequest(sheetId, sheetName, timeoutMs = 12000) {
+  return new Promise((resolve, reject) => {
+    const handlerName = '__gvizCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[handlerName]; } catch (_) { window[handlerName] = undefined; }
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('試算表讀取逾時（請確認已設為「知道連結的任何人皆可檢視」）'));
+    }, timeoutMs);
+
+    window[handlerName] = (resp) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (!resp || resp.status === 'error') {
+        const msg = resp && resp.errors && resp.errors[0] ? resp.errors[0].detailed_message : '試算表回傳錯誤';
+        reject(new Error(msg));
+      } else {
+        resolve(resp);
+      }
+    };
+
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('無法連線至 Google 試算表（請確認共用權限設為「知道連結的任何人皆可檢視」）'));
+    };
+
+    let url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=responseHandler:${handlerName}`;
+    if (sheetName && sheetName.trim()) {
+      url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
+    }
+    url += `&_ts=${Date.now()}`;
+    script.src = url;
+    document.head.appendChild(script);
+  });
+}
+
+function parseGvizTable(resp) {
+  const table = resp.table;
+  if (!table || !table.rows) return [];
+  const cols = (table.cols || []).map(c => (c.label || '').trim());
+  const fieldDefs = [
+    { key: 'id',              aliases: ['id', '編號'] },
+    { key: 'category',        aliases: ['category', '主分類', '分類'] },
+    { key: 'subcategory',     aliases: ['subcategory', '細項', '子分類'] },
+    { key: 'nameZh',          aliases: ['namezh', '中文名稱', '食材名稱'] },
+    { key: 'nameEn',          aliases: ['nameen', '英文名稱'] },
+    { key: 'expiryMode',      aliases: ['expirymode', '到期模式'] },
+    { key: 'expiryValue',     aliases: ['expiryvalue', '保鮮數值', '保鮮期'] },
+    { key: 'storage',         aliases: ['storage', '保存條件'] },
+    { key: 'defaultCopies',   aliases: ['defaultcopies', '預設份數'] },
+    { key: 'quickPrintGroup', aliases: ['一鍵列印分類', 'quickprintgroup', '列印分類', '批次分類'] }
+  ];
+
+  const hasHeaderLabels = cols.some(c => c.toLowerCase() === 'namezh' || c.toLowerCase() === 'id');
+  const rows = table.rows.map(r => (r.c || []).map(cell => {
+    if (!cell) return '';
+    return String(cell.f !== undefined && cell.f !== null ? cell.f : (cell.v !== undefined && cell.v !== null ? cell.v : '')).trim();
+  }));
+
+  let startIdx = 0;
+  let hdr = cols;
+  if (!hasHeaderLabels && rows.length > 0 && rows[0].some(v => v.toLowerCase() === 'namezh' || v.toLowerCase() === 'id')) {
+    hdr = rows[0];
+    startIdx = 1;
+  }
+
+  const items = [];
+  for (let r = startIdx; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row.some(Boolean)) continue;
+    const obj = {};
+    fieldDefs.forEach((def, fIdx) => {
+      let idx = -1;
+      for (const alias of def.aliases) {
+        idx = hdr.findIndex(h => h.toLowerCase() === alias.toLowerCase());
+        if (idx >= 0) break;
+      }
+      if (idx < 0) idx = fIdx;
+      obj[def.key] = (idx >= 0 && idx < row.length) ? row[idx] : '';
+    });
+    if (!obj.nameZh && !obj.nameEn) continue;
+    if (!obj.id) obj.id = 'GS-' + String(r + 1).padStart(3, '0');
+    obj.category = obj.category || '其他';
+    obj.expiryMode = obj.expiryMode || 'hours';
+    obj.expiryValue = obj.expiryValue || '24';
+    obj.defaultCopies = parseInt(obj.defaultCopies, 10) || 1;
+    obj.quickPrintGroup = obj.quickPrintGroup || '';
+    items.push(obj);
+  }
+  return items;
+}
+
+function normalizeSyncedItem(raw) {
+  return {
+    id: String(raw.id || '').trim(),
+    category: String(raw.category || '其他').trim(),
+    subcategory: String(raw.subcategory || '').trim(),
+    nameZh: String(raw.nameZh || '').trim(),
+    nameEn: String(raw.nameEn || '').trim(),
+    expiryMode: String(raw.expiryMode || 'hours').trim(),
+    expiryValue: String(raw.expiryValue || '24').trim(),
+    storage: String(raw.storage || '').trim(),
+    defaultCopies: parseInt(raw.defaultCopies, 10) || 1,
+    quickPrintGroup: String(raw.quickPrintGroup ?? raw['一鍵列印分類'] ?? '').trim()
+  };
+}
+
+function setDiag(type, msg) {
+  const el = document.getElementById('syncDiagBox');
+  el.className = 'diag-box' + (type ? ' ' + type : '');
+  el.textContent = msg;
+}
+
+function updateSyncBadges(stateClass, customText) {
+  const topB = document.getElementById('topSyncBadge');
+  const setB = document.getElementById('settingsSyncBadge');
+  const qBtn = document.getElementById('quickSyncBtn');
+
+  const hasConfig = (state.sync.mode === 'mode1' && state.sync.sheetUrl) ||
+                    (state.sync.mode === 'mode2' && state.sync.gasUrl);
+  qBtn.style.display = hasConfig ? 'inline-flex' : 'none';
+
+  const label = customText || (state.sync.lastSyncText
+    ? `☁️ 已同步（${state.ingredients.length} 筆・${state.sync.lastSyncText}）`
+    : `本機資料庫（${state.ingredients.length} 款）`);
+
+  topB.textContent = label;
+  topB.className = 'sync-pill ' + (stateClass || (state.sync.lastSyncText ? 'ok' : ''));
+  setB.textContent = label;
+  setB.className = 'sync-pill ' + (stateClass || (state.sync.lastSyncText ? 'ok' : ''));
+}
+
+async function syncFromGoogleSheet(showAlert) {
+  const timeStr = new Date().toLocaleTimeString('zh-HK', { hour12: false });
+  updateSyncBadges('busy', '⏳ 正在同步試算表...');
+
+  if (state.sync.mode === 'mode1') {
+    const sheetId = extractSheetId(state.sync.sheetUrl);
+    if (!sheetId) {
+      setDiag('err', '❌ 模式 1 網址無效：請貼上完整的 Google 試算表網址（包含 /spreadsheets/d/...）。');
+      updateSyncBadges('err', '同步失敗');
+      if (showAlert) showToast('請先輸入正確的 Google 試算表網址');
+      return;
+    }
+    try {
+      let resp;
+      try {
+        resp = await gvizJsonpRequest(sheetId, state.sync.sheetName);
+      } catch (firstErr) {
+        if (state.sync.sheetName && state.sync.sheetName.trim()) {
+          resp = await gvizJsonpRequest(sheetId, '');
+        } else {
+          throw firstErr;
+        }
+      }
+      const items = parseGvizTable(resp);
+      if (!items.length) throw new Error('成功連線但讀不到有效食材資料列，請確認欄位標題包含 nameZh。');
+      state.ingredients = items;
+      state.sync.lastSyncText = timeStr;
+      saveState();
+      renderFilteredControls();
+      renderDbTable();
+      const groupCount = getAllQuickPrintGroups().size;
+      setDiag('ok', `✅ 模式 1 同步成功（${timeStr}）\n已載入 ${items.length} 筆食材，偵測到 ${groupCount} 個「一鍵列印分類」。`);
+      updateSyncBadges('ok');
+      if (showAlert) showToast(`✅ 同步成功：${items.length} 筆食材、${groupCount} 個一鍵列印分類`);
+    } catch (err) {
+      setDiag('err', `❌ 模式 1 同步失敗（${timeStr}）\n原因：${err.message}\n排查建議：請確認試算表右上角「共用」已設為「知道連結的任何人皆可檢視」。`);
+      updateSyncBadges('err', '同步失敗');
+      if (showAlert) showToast('同步失敗，請查看設定頁診斷訊息');
+    }
+    return;
+  }
+
+  const check = normalizeGasUrl(state.sync.gasUrl);
+  if (!check.ok) {
+    setDiag('err', `❌ 模式 2 網址檢查失敗：\n${check.error}`);
+    updateSyncBadges('err', '網址格式有誤');
+    if (showAlert) showToast('Apps Script 網址格式有誤');
+    return;
+  }
+  state.sync.gasUrl = check.url;
+  document.getElementById('gasUrlInput').value = check.url;
+  saveState();
+
+  let data = null;
+  let engineUsed = 'Fetch';
+  let fetchErrMsg = '';
+
+  try {
+    const res = await fetch(`${check.url}?_ts=${Date.now()}`, { method: 'GET', redirect: 'follow' });
+    const text = await res.text();
+    if (text.trim().startsWith('<')) {
+      throw new Error('伺服器回傳了 HTML 頁面而非 JSON（通常是部署權限未設為「所有人」）');
+    }
+    data = JSON.parse(text);
+  } catch (e) {
+    fetchErrMsg = e.message;
+    try {
+      engineUsed = 'JSONP 備援引擎';
+      data = await jsonpRequest(check.url);
+    } catch (jsonpErr) {
+      setDiag('err',
+        `❌ 模式 2 同步失敗（${timeStr}）\n` +
+        `1. Fetch 錯誤：${fetchErrMsg}\n` +
+        `2. JSONP 備援錯誤：${jsonpErr.message}\n\n` +
+        `排查步驟：\n` +
+        `• 請點擊「查看 / 複製新版 Code.gs (v2.2)」，貼回 Apps Script 並選擇「建立新版本」重新部署（存取對象設為「所有人」）。`
+      );
+      updateSyncBadges('err', '同步失敗');
+      if (showAlert) showToast('模式 2 同步失敗，請查看診斷訊息');
+      return;
+    }
+  }
+
+  if (!data || data.ok === false) {
+    setDiag('err', `❌ Apps Script 回傳錯誤：${(data && data.error) || '未知錯誤'}`);
+    updateSyncBadges('err', '後端錯誤');
+    return;
+  }
+
+  if (Array.isArray(data.items) && data.items.length > 0) {
+    state.ingredients = data.items.map(normalizeSyncedItem);
+  }
+  if (Array.isArray(data.staff) && data.staff.length > 0) {
+    state.staff = data.staff;
+  }
+  state.sync.lastSyncText = timeStr;
+  saveState();
+  renderFilteredControls();
+  renderDbTable();
+
+  const groupCount = getAllQuickPrintGroups().size;
+  const verHint = data.version === '2.2'
+    ? ''
+    : '\n⚠️ 提示：您目前部署的 Apps Script 仍是舊版（未含 J 欄「一鍵列印分類」）。請複製下方 Code.gs v2.2 並「建立新版本」部署！';
+
+  setDiag(data.version === '2.2' ? 'ok' : 'warn',
+    `✅ 模式 2 雙向同步成功（${timeStr}｜通道：${engineUsed}）\n` +
+    `已從工作表「${data.sheetName || '工作表1'}」載入 ${state.ingredients.length} 筆食材，偵測到 ${groupCount} 個「一鍵列印分類」。${verHint}`
+  );
+  updateSyncBadges('ok');
+  if (showAlert) showToast(`✅ 同步成功！${state.ingredients.length} 筆食材、${groupCount} 個一鍵列印分類`);
+}
+
+async function pushToGas(payload) {
+  if (state.sync.mode !== 'mode2' || !state.sync.gasUrl || state.sync.readOnly) return;
+  const check = normalizeGasUrl(state.sync.gasUrl);
+  if (!check.ok) return;
+  try {
+    const res = await fetch(check.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    });
+    const text = await res.text();
+    if (!text.trim().startsWith('<')) {
+      const data = JSON.parse(text);
+      if (data && data.ok) {
+        setDiag('ok', `✅ 已即時寫回 Google 試算表（${new Date().toLocaleTimeString('zh-HK', { hour12: false })}）`);
+        showToast('☁️ 變更已同步寫回 Google 試算表');
+        return;
+      }
+    }
+    throw new Error('回傳非 JSON');
+  } catch (e) {
+    try {
+      await fetch(check.url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      showToast('☁️ 已送出寫回請求，正在確認雲端資料...');
+      setTimeout(() => syncFromGoogleSheet(false), 1200);
+    } catch (err2) {
+      setDiag('warn', `⚠️ 本機已儲存，但寫回雲端失敗：${err2.message}`);
+    }
+  }
+}
+
+function openGasUrlInNewTab() {
+  const check = normalizeGasUrl(document.getElementById('gasUrlInput').value);
+  if (!check.ok) return showToast(check.error.split('\n')[0]);
+  window.open(check.url, '_blank', 'noopener');
+}
+
+function setupPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  const sec = parseInt(state.sync.pollSeconds, 10) || 0;
+  if (sec > 0) {
+    pollTimer = setInterval(() => {
+      const ready = (state.sync.mode === 'mode1' && state.sync.sheetUrl) ||
+                    (state.sync.mode === 'mode2' && state.sync.gasUrl);
+      if (ready) syncFromGoogleSheet(false);
+    }, sec * 1000);
+  }
+}
+
+/* =========================================================
+   10. SETTINGS, CRUD & BACKUP
+   ========================================================= */
+function renderSettingsUI() {
+  renderSecurityUI();
+  document.getElementById('modeBtn1').classList.toggle('active', state.sync.mode === 'mode1');
+  document.getElementById('modeBtn2').classList.toggle('active', state.sync.mode === 'mode2');
+  document.getElementById('syncMode1Panel').style.display = state.sync.mode === 'mode1' ? 'block' : 'none';
+  document.getElementById('syncMode2Panel').style.display = state.sync.mode === 'mode2' ? 'block' : 'none';
+
+  document.getElementById('sheetUrlInput').value = state.sync.sheetUrl || '';
+  document.getElementById('sheetNameInput').value = state.sync.sheetName || '';
+  document.getElementById('gasUrlInput').value = state.sync.gasUrl || '';
+  document.getElementById('readOnlyToggle').checked = !!state.sync.readOnly;
+  document.getElementById('pollIntervalSelect').value = String(state.sync.pollSeconds || 0);
+
+  document.getElementById('cfgIp').value = state.printer.ip;
+  document.getElementById('cfgPort').value = state.printer.port;
+  document.getElementById('cfgCharset').value = state.printer.charset;
+  document.getElementById('cfgPaperWidth').value = state.printer.paperWidth;
+  document.getElementById('cfgOrientation').value = state.printer.orientation;
+  document.getElementById('cfgFontSize').value = state.printer.fontSize;
+  document.getElementById('cfgAutoCut').checked = !!state.printer.autoCut;
+  document.getElementById('cfgSound').checked = !!state.printer.sound;
+
+  document.getElementById('printMethodChips').innerHTML = PRINT_METHOD_OPTIONS.map(m => {
+    const active = state.printer.methods.includes(m.id);
+    return `<button class="chip ${active ? 'active' : ''}" onclick="togglePrintMethod('${m.id}')">${active ? '✓ ' : ''}${m.label}</button>`;
+  }).join('');
+
+  document.getElementById('settingsStaffList').innerHTML = state.staff.map(name =>
+    `<span class="chip active" style="display:inline-flex; align-items:center; gap:6px; cursor:default;">
+      ${escapeHtml(name)}
+      <button onclick="removeStaff('${escapeJs(name)}')" style="border:none; background:none; color:#c62828; font-weight:700; cursor:pointer; padding:0 2px;">✕</button>
+    </span>`
+  ).join('');
+
+  document.getElementById('gasCodePre').textContent = GAS_CODE_TEMPLATE;
+  updateSyncBadges();
+}
+
+function setSyncMode(mode) {
+  state.sync.mode = mode;
+  saveState();
+  renderSettingsUI();
+}
+
+function saveSyncFields() {
+  state.sync.sheetUrl = document.getElementById('sheetUrlInput').value.trim();
+  state.sync.sheetName = document.getElementById('sheetNameInput').value.trim();
+  state.sync.gasUrl = document.getElementById('gasUrlInput').value.trim();
+  state.sync.readOnly = document.getElementById('readOnlyToggle').checked;
+  state.sync.pollSeconds = parseInt(document.getElementById('pollIntervalSelect').value, 10) || 0;
+  saveState();
+  setupPolling();
+  updateSyncBadges();
+}
+
+function savePrinterSettings() {
+  state.printer.ip = document.getElementById('cfgIp').value.trim() || '192.168.1.141';
+  state.printer.port = parseInt(document.getElementById('cfgPort').value, 10) || 9100;
+  state.printer.charset = document.getElementById('cfgCharset').value;
+  state.printer.paperWidth = document.getElementById('cfgPaperWidth').value;
+  state.printer.orientation = document.getElementById('cfgOrientation').value;
+  state.printer.fontSize = document.getElementById('cfgFontSize').value;
+  state.printer.autoCut = document.getElementById('cfgAutoCut').checked;
+  state.printer.sound = document.getElementById('cfgSound').checked;
+  saveState();
+  renderPreview();
+}
+
+function togglePrintMethod(id) {
+  const arr = state.printer.methods;
+  if (arr.includes(id)) {
+    if (arr.length > 1) state.printer.methods = arr.filter(x => x !== id);
+  } else {
+    state.printer.methods = [...arr, id];
+  }
+  saveState();
+  renderSettingsUI();
+  renderPreview();
+}
+
+function addStaff() {
+  const inp = document.getElementById('newStaffInput');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (!state.staff.includes(name)) {
+    state.staff.push(name);
+    saveState();
+    renderSettingsUI();
+    renderStaffChips();
+    showToast(`已新增製作人：${name}`);
+  }
+  inp.value = '';
+}
+
+function removeStaff(name) {
+  state.staff = state.staff.filter(s => s !== name);
+  saveState();
+  renderSettingsUI();
+  renderStaffChips();
+}
+
+function toggleGasCode() {
+  const el = document.getElementById('gasCodeContainer');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function copyGasCode() {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(GAS_CODE_TEMPLATE)
+      .then(() => showToast('✅ 已複製 Code.gs v2.2！請貼回 Apps Script 並選擇「建立新版本」部署'))
+      .catch(() => fallbackCopy(GAS_CODE_TEMPLATE));
+  } else {
+    fallbackCopy(GAS_CODE_TEMPLATE);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast('✅ 已複製 Code.gs v2.2');
+}
+
+function renderDbTable() {
+  const q = (document.getElementById('dbSearchInput').value || '').trim().toLowerCase();
+  const list = state.ingredients.filter(it => {
+    if (!q) return true;
+    return `${it.id} ${it.category} ${it.subcategory} ${it.nameZh} ${it.nameEn} ${it.storage} ${it.quickPrintGroup || ''}`.toLowerCase().includes(q);
+  });
+  document.getElementById('dbCountSpan').textContent = state.ingredients.length;
+
+  document.getElementById('dbTableBody').innerHTML = list.map(it => {
+    const tags = parseGroupTags(it.quickPrintGroup);
+    const groupHtml = tags.length
+      ? tags.map(t => `<span class="group-tag">${escapeHtml(t)}</span>`).join('')
+      : '<span style="color:#94a3b8;">-</span>';
+    return `
+      <tr>
+        <td><code>${escapeHtml(it.id)}</code></td>
+        <td><span class="badge">${escapeHtml(it.category)}</span></td>
+        <td>${escapeHtml(it.subcategory || '-')}</td>
+        <td><strong>${escapeHtml(it.nameZh)}</strong></td>
+        <td>${escapeHtml(it.nameEn || '-')}</td>
+        <td>${escapeHtml(describeExpiryRule(it))}</td>
+        <td>${escapeHtml(it.storage || '-')}</td>
+        <td>${it.defaultCopies || 1}</td>
+        <td>${groupHtml}</td>
+        <td>
+          <button class="text-action-btn" onclick="openIngredientModal('${escapeJs(it.id)}')">編輯</button>
+          <button class="text-action-btn" style="color:var(--md-danger);" onclick="deleteIngredient('${escapeJs(it.id)}')">刪除</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function renderModalGroupTags() {
+  const currentTags = parseGroupTags(document.getElementById('fQuickGroup').value);
+  const existing = Array.from(new Set(['雪櫃A', '雪櫃B', 'Setter', ...Array.from(getAllQuickPrintGroups().keys())]));
+  document.getElementById('modalGroupQuickTags').innerHTML = existing.map(tag => {
+    const active = currentTags.includes(tag);
+    return `<button type="button" class="chip sub-chip ${active ? 'active' : ''}" onclick="toggleModalGroupTag('${escapeJs(tag)}')">${active ? '✓ ' : '＋ '}${escapeHtml(tag)}</button>`;
+  }).join('');
+}
+
+function toggleModalGroupTag(tag) {
+  const inp = document.getElementById('fQuickGroup');
+  const tags = parseGroupTags(inp.value);
+  const next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag];
+  inp.value = next.join(',');
+  renderModalGroupTags();
+}
+
+function openIngredientModal(id) {
+  if (state.sync.mode === 'mode2' && state.sync.readOnly) {
+    return showToast('目前已開啟「唯讀鎖定」，請先關閉或直接於 Google 試算表修改');
+  }
+  editingIngId = id;
+  const item = id ? state.ingredients.find(i => i.id === id) : null;
+  document.getElementById('ingModalTitle').textContent = item ? `編輯食材（${item.id}）` : '新增食材';
+
+  const cats = Array.from(new Set(state.ingredients.map(i => i.category).filter(Boolean)));
+  const subs = Array.from(new Set(state.ingredients.map(i => i.subcategory).filter(Boolean)));
+  document.getElementById('catDatalist').innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">`).join('');
+  document.getElementById('subDatalist').innerHTML = subs.map(s => `<option value="${escapeHtml(s)}">`).join('');
+
+  document.getElementById('fId').value = item ? item.id : '';
+  document.getElementById('fCat').value = item ? item.category : '蔬菜';
+  document.getElementById('fSub').value = item ? (item.subcategory || '') : '';
+  document.getElementById('fZh').value = item ? item.nameZh : '';
+  document.getElementById('fEn').value = item ? (item.nameEn || '') : '';
+  document.getElementById('fExpMode').value = item ? (item.expiryMode || 'hours') : 'hours';
+  document.getElementById('fExpVal').value = item ? (item.expiryValue || '24') : '24';
+  document.getElementById('fStorage').value = item ? (item.storage || '冷藏 0-4°C') : '冷藏 0-4°C';
+  document.getElementById('fCopies').value = item ? (item.defaultCopies || 1) : 1;
+  document.getElementById('fQuickGroup').value = item ? (item.quickPrintGroup || '') : '';
+  renderModalGroupTags();
+
+  document.getElementById('ingModal').classList.add('open');
+}
+
+function saveIngredientFromModal() {
+  const nameZh = document.getElementById('fZh').value.trim();
+  if (!nameZh) return showToast('請輸入中文食材名稱');
+
+  let id = document.getElementById('fId').value.trim();
+  if (!id) {
+    id = 'Mos-' + String(state.ingredients.length + 1).padStart(3, '0');
+  }
+
+  const normalizedGroup = parseGroupTags(document.getElementById('fQuickGroup').value).join(',');
+  const defaultCopies = Math.max(1, parseInt(document.getElementById('fCopies').value, 10) || 1);
+
+  const newItem = {
+    id,
+    category: document.getElementById('fCat').value.trim() || '其他',
+    subcategory: document.getElementById('fSub').value.trim() || '一般',
+    nameZh,
+    nameEn: document.getElementById('fEn').value.trim(),
+    expiryMode: document.getElementById('fExpMode').value,
+    expiryValue: document.getElementById('fExpVal').value.trim() || '24',
+    storage: document.getElementById('fStorage').value.trim() || '冷藏 0-4°C',
+    defaultCopies,
+    quickPrintGroup: normalizedGroup
+  };
+
+  const idx = state.ingredients.findIndex(i => i.id === (editingIngId || id));
+  if (idx >= 0) state.ingredients[idx] = newItem;
+  else state.ingredients.push(newItem);
+  state.tileCopies[id] = defaultCopies;
+
+  saveState();
+  closeModal('ingModal');
+  renderFilteredControls();
+  renderDbTable();
+  showToast(`已儲存食材：${newItem.nameZh}`);
+  pushToGas({ action: 'upsert', item: newItem });
+}
+
+function deleteIngredient(id) {
+  if (state.sync.mode === 'mode2' && state.sync.readOnly) {
+    return showToast('目前已開啟「唯讀鎖定」，禁止刪除資料');
+  }
+  const item = state.ingredients.find(i => i.id === id);
+  if (!item || !confirm(`確定要刪除「${item.nameZh}」嗎？`)) return;
+  state.ingredients = state.ingredients.filter(i => i.id !== id);
+  delete state.tileCopies[id];
+  if (state.selectedId === id && state.ingredients.length) {
+    state.selectedId = state.ingredients[0].id;
+  }
+  saveState();
+  renderFilteredControls();
+  renderDbTable();
+  showToast(`已刪除：${item.nameZh}`);
+  pushToGas({ action: 'delete', id });
+}
+
+function exportCsvTemplate() {
+  const headers = ['id', 'category', 'subcategory', 'nameZh', 'nameEn', 'expiryMode', 'expiryValue', 'storage', 'defaultCopies', '一鍵列印分類'];
+  const keys = ['id', 'category', 'subcategory', 'nameZh', 'nameEn', 'expiryMode', 'expiryValue', 'storage', 'defaultCopies', 'quickPrintGroup'];
+  const rows = [headers.join(',')];
+  state.ingredients.forEach(it => {
+    rows.push(keys.map(k => `"${String(it[k] ?? '').replace(/"/g, '""')}"`).join(','));
+  });
+  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v4.csv', 'text/csv;charset=utf-8;');
+  showToast('已匯出含「一鍵列印分類」的 CSV 範本檔');
+}
+
+function exportJsonBackup() {
+  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v4.json', 'application/json');
+  showToast('已匯出 JSON 備份檔');
+}
+
+function importJsonBackup(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (Array.isArray(parsed.ingredients)) {
+        state = Object.assign({}, state, parsed);
+        saveState();
+        renderFilteredControls();
+        renderSettingsUI();
+        renderDbTable();
+        showToast(`✅ 已成功匯入 ${state.ingredients.length} 筆食材資料`);
+      } else {
+        showToast('JSON 檔案格式不符');
+      }
+    } catch (e) {
+      showToast('無法解析 JSON 檔案');
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+function resetDefaults() {
+  if (!confirm('確定要將本機食材資料庫重設為預設 32 款嗎？')) return;
+  state.ingredients = JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS));
+  state.tileCopies = {};
+  state.selectedId = 'Mos-001';
+  saveState();
+  renderFilteredControls();
+  renderDbTable();
+  showToast('已重設為預設 32 款食材');
+}
+
+function downloadFile(content, filename, mime) {
+  if (isAndroidNative()) {
+    try {
+      const savedPath = window.AndroidPrinter.saveExportFile(filename, content, mime || 'text/plain');
+      showToast('✅ 已匯出至下載資料夾：' + savedPath);
+    } catch (e) {
+      showToast('❌ 匯出檔案失敗：' + e.message);
+    }
+    return;
+  }
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* =========================================================
+   11. HELPERS & INIT
+   ========================================================= */
+
+/* =========================================================
+   ANDROID NATIVE TCP PRINTER, VOICE & FILE EXPORT BRIDGE
+   ========================================================= */
+let __androidReqSeq = 1;
+const __androidPending = {};
+
+function isAndroidNative() {
+  return !!(window.AndroidPrinter && typeof window.AndroidPrinter.isAndroidApp === 'function' && window.AndroidPrinter.isAndroidApp());
+}
+
+window.__onAndroidPrinterResult = function(reqId, ok, msg) {
+  const cb = __androidPending[reqId];
+  if (cb) {
+    delete __androidPending[reqId];
+    cb(!!ok, String(msg || ''));
+  } else {
+    showToast((ok ? '✅ ' : '❌ ') + String(msg || ''));
+  }
+};
+
+function sendBatchToAndroidPrinter(itemsWithCopies, summaryLabel) {
+  if (!isAndroidNative()) return false;
+  const now = new Date();
+  const labels = [];
+  itemsWithCopies.forEach(entry => {
+    const lines = buildLabelLines(entry.item, now);
+    const copies = Math.max(1, parseInt(entry.copies, 10) || 1);
+    for (let i = 0; i < copies; i++) {
+      labels.push(lines);
+    }
+  });
+  if (!labels.length) return true;
+
+  const reqId = 'pr_' + (__androidReqSeq++);
+  const payload = {
+    ip: state.printer.ip,
+    port: parseInt(state.printer.port, 10) || 9100,
+    charset: state.printer.charset || 'Big5',
+    paperWidthMm: parseInt(state.printer.paperWidth, 10) || 58,
+    rotate90: state.printer.orientation === '90',
+    fontSize: state.printer.fontSize || 'md',
+    methods: state.printer.methods || ['escpos_raster', 'escpos_rot90'],
+    autoCut: !!state.printer.autoCut,
+    labels: labels
+  };
+
+  __androidPending[reqId] = (ok, msg) => {
+    state.printer.online = !!ok;
+    saveState();
+    renderPreview();
+    if (ok) {
+      showToast(`✅ 已打印至 ${state.printer.ip}：${summaryLabel}`);
+    } else {
+      playErrorTone();
+      showToast(`❌ 打印失敗（${state.printer.ip}）：${msg}`);
+    }
+  };
+
+  try {
+    window.AndroidPrinter.printBatch(reqId, JSON.stringify(payload));
+  } catch (e) {
+    delete __androidPending[reqId];
+    showToast('❌ 呼叫原生打印橋接失敗：' + e.message);
+  }
+  return true;
+}
+
+function handleVoicePrintTranscript(spokenRaw) {
+  const spoken = String(spokenRaw || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!spoken) return;
+
+  const groups = getAllQuickPrintGroups();
+  for (const [gName, items] of groups.entries()) {
+    const normG = gName.toLowerCase().replace(/\s+/g, '');
+    if (spoken.includes(normG) || normG.includes(spoken)) {
+      let total = 0;
+      const batchEntries = [];
+      items.forEach(it => {
+        const qty = getTileCopies(it);
+        printItemToDesk(it, qty);
+        batchEntries.push({ item: it, copies: qty });
+        total += qty;
+      });
+      if (!sendBatchToAndroidPrinter(batchEntries, `「${gName}」共 ${total} 張`)) {
+        showToast(`🎙️ 語音匹配分類「${gName}」，已一次過列印 ${items.length} 款食材（共 ${total} 張）`);
+      }
+      return;
+    }
+  }
+
+  const match = state.ingredients.find(it =>
+    it.nameZh.toLowerCase().includes(spoken) ||
+    spoken.includes(it.nameZh.toLowerCase()) ||
+    (it.nameEn && it.nameEn.toLowerCase().includes(spoken))
+  );
+  if (match) {
+    state.selectedId = match.id;
+    const qty = getTileCopies(match);
+    printItemToDesk(match, qty);
+    recordRecent(match.id);
+    renderFilteredControls();
+    flashTileFeedback(match.id, qty);
+    if (!sendBatchToAndroidPrinter([{ item: match, copies: qty }], `${match.nameZh} × ${qty} 張`)) {
+      showToast(`🎙️ 語音列印：${match.nameZh} × ${qty} 張`);
+    }
+  } else {
+    showToast(`聽見「${spokenRaw}」，但找不到對應分類或食材`);
+  }
+}
+
+window.__onAndroidVoiceResult = function(target, text) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  if (target === 'search') {
+    document.getElementById('searchInput').value = clean;
+    renderFilteredControls();
+    showToast(`🎙️ 語音搜尋：「${clean}」`);
+  } else if (target === 'maker') {
+    onMakerChange(clean);
+    showToast(`🎙️ 製作人已設為：「${clean}」`);
+  } else if (target === 'print') {
+    handleVoicePrintTranscript(clean);
+  }
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function escapeJs(s) {
+  return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+(function init() {
+  loadState();
+  updateSettingsTabLabel();
+  renderFilteredControls();
+  renderSettingsUI();
+  renderDbTable();
+  renderDesk();
+  setupPolling();
+
+  // Reset settings idle auto-lock timer on any interaction inside #tab-settings
+  const settingsPane = document.getElementById('tab-settings');
+  ['click', 'keydown', 'touchstart', 'input'].forEach(evtName => {
+    settingsPane.addEventListener(evtName, () => resetIdleLockTimer(), { passive: true });
+  });
+
+  // Refresh preview clock & tile expiry display every 15 seconds
+  setInterval(() => {
+    renderPreview();
+  }, 15000);
+})();
+</script>
+</body>
+</html>
