@@ -10,8 +10,8 @@ android {
         applicationId = "com.mos.foodlabelprinter"
         minSdk = 24
         targetSdk = 36
-        versionCode = 117
-        versionName = "v1.0.17"
+        versionCode = 118
+        versionName = "v1.0.18"
     }
 
     buildTypes {
