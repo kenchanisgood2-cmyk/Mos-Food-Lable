@@ -25,8 +25,8 @@ import java.util.List;
  */
 public final class ThermalPrinterEngine {
 
-    private static final int CONNECT_TIMEOUT_MS = 4500;
-    private static final int READ_TIMEOUT_MS = 5000;
+    private static final int CONNECT_TIMEOUT_MS = 2500;
+    private static final int READ_TIMEOUT_MS = 3000;
 
     private ThermalPrinterEngine() {}
 
@@ -38,6 +38,7 @@ public final class ThermalPrinterEngine {
         Exception lastErr = null;
         for (int attempt = 1; attempt <= 2; attempt++) {
             try (Socket socket = new Socket()) {
+                socket.setTcpNoDelay(true);
                 socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
                 if (attempt > 1) {
                     return "重試後已成功連線至打印機 " + cleanIp + ":" + port;
@@ -141,7 +142,7 @@ public final class ThermalPrinterEngine {
         }
 
         byte[] data = payload.toByteArray();
-        int safeRetries = Math.max(0, Math.min(5, maxRetries));
+        int safeRetries = Math.max(0, Math.min(2, maxRetries));
         return sendRawWithRetry(cleanIp, port, data, labels.size(), safeRetries, 550);
     }
 
@@ -157,6 +158,7 @@ public final class ThermalPrinterEngine {
         int totalAttempts = 1 + Math.max(0, maxRetries);
         for (int attempt = 1; attempt <= totalAttempts; attempt++) {
             try (Socket socket = new Socket()) {
+                socket.setTcpNoDelay(true);
                 socket.connect(new InetSocketAddress(cleanIp, port), CONNECT_TIMEOUT_MS);
                 socket.setSoTimeout(READ_TIMEOUT_MS);
                 OutputStream out = socket.getOutputStream();
@@ -170,7 +172,7 @@ public final class ThermalPrinterEngine {
                 lastErr = e;
                 if (attempt < totalAttempts) {
                     try {
-                        Thread.sleep(retryDelayMs * attempt);
+                        Thread.sleep(Math.min(500L, retryDelayMs * attempt));
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                         throw e;

@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
@@ -41,6 +42,7 @@ public class MainActivity extends Activity {
     private static final String PERMISSION_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
 
     private WebView webView;
+    private final AtomicBoolean isPrinterBusy = new AtomicBoolean(false);
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     private Runnable pendingNetworkTask;
@@ -213,7 +215,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void printBatch(final String reqId, final String payloadJson) {
-            runOnUiThread(() -> runWithLocalNetworkPermission(() -> ioExecutor.execute(() -> {
+            runOnUiThread(() -> runWithLocalNetworkPermission(() -> {
+                if (!isPrinterBusy.compareAndSet(false, true)) {
+                    runOnUiThread(() -> notifyJsResult(reqId, false, "打印佇列處理中，請稍候"));
+                    return;
+                }
+                ioExecutor.execute(() -> {
+                    try {
                 try {
                     JSONObject obj = new JSONObject(payloadJson);
                     String ip = obj.optString("ip", "192.168.1.141");
