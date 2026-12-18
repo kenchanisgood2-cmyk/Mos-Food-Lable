@@ -217,59 +217,63 @@ public class MainActivity extends Activity {
         public void printBatch(final String reqId, final String payloadJson) {
             runOnUiThread(() -> runWithLocalNetworkPermission(() -> {
                 if (!isPrinterBusy.compareAndSet(false, true)) {
-                    runOnUiThread(() -> notifyJsResult(reqId, false, "打印佇列處理中，請稍候"));
+                    notifyJsResult(reqId, false, "打印佇列處理中，請稍候");
                     return;
                 }
                 ioExecutor.execute(() -> {
                     try {
-                try {
-                    JSONObject obj = new JSONObject(payloadJson);
-                    String ip = obj.optString("ip", "192.168.1.141");
-                    int port = obj.optInt("port", 9100);
-                    String charset = obj.optString("charset", "Big5");
-                    int paperWidthMm = obj.optInt("paperWidthMm", 58);
-                    boolean rotate90 = obj.optBoolean("rotate90", true);
-                    String fontSize = obj.optString("fontSize", "md");
-                    int fontSizePx = obj.optInt("fontSizePx", 0);
-                    float foodNameScale = (float) obj.optDouble("foodNameScale", 1.3);
-                    boolean compactMargin = obj.optBoolean("compactMargin", true);
-                    int feedLines = obj.optInt("feedLines", 1);
-                    int autoRetryCount = obj.optInt("autoRetryCount", 2);
-                    boolean autoCut = obj.optBoolean("autoCut", true);
+                        JSONObject obj = new JSONObject(payloadJson);
+                        String ip = obj.optString("ip", "192.168.1.141");
+                        int port = obj.optInt("port", 9100);
+                        String charset = obj.optString("charset", "Big5");
+                        int paperWidthMm = obj.optInt("paperWidthMm", 58);
+                        boolean rotate90 = obj.optBoolean("rotate90", true);
+                        String fontSize = obj.optString("fontSize", "md");
+                        int fontSizePx = obj.optInt("fontSizePx", 0);
+                        float foodNameScale = (float) obj.optDouble("foodNameScale", 1.3);
+                        boolean compactMargin = obj.optBoolean("compactMargin", true);
+                        int feedLines = obj.optInt("feedLines", 1);
+                        int autoRetryCount = obj.optInt("autoRetryCount", 2);
+                        boolean autoCut = obj.optBoolean("autoCut", true);
 
-                    JSONArray methodsArr = obj.optJSONArray("methods");
-                    boolean useRaster = false;
-                    boolean useTspl = false;
-                    if (methodsArr != null) {
-                        for (int i = 0; i < methodsArr.length(); i++) {
-                            String m = methodsArr.optString(i, "");
-                            if ("escpos_raster".equals(m)) useRaster = true;
-                            if ("tspl_label".equals(m)) useTspl = true;
+                        JSONArray methodsArr = obj.optJSONArray("methods");
+                        boolean useRaster = false;
+                        boolean useTspl = false;
+                        if (methodsArr != null) {
+                            for (int i = 0; i < methodsArr.length(); i++) {
+                                String m = methodsArr.optString(i, "");
+                                if ("escpos_raster".equals(m)) useRaster = true;
+                                if ("tspl_label".equals(m)) useTspl = true;
+                            }
+                        } else {
+                            useRaster = true;
                         }
-                    } else {
-                        useRaster = true;
-                    }
 
-                    JSONArray labelsArr = obj.getJSONArray("labels");
-                    List<List<String>> labels = new ArrayList<>();
-                    for (int i = 0; i < labelsArr.length(); i++) {
-                        JSONArray lineArr = labelsArr.getJSONArray(i);
-                        List<String> lines = new ArrayList<>();
-                        for (int j = 0; j < lineArr.length(); j++) {
-                            lines.add(lineArr.optString(j, ""));
+                        JSONArray labelsArr = obj.getJSONArray("labels");
+                        List<List<String>> labels = new ArrayList<>();
+                        for (int i = 0; i < labelsArr.length(); i++) {
+                            JSONArray lineArr = labelsArr.getJSONArray(i);
+                            List<String> lines = new ArrayList<>();
+                            for (int j = 0; j < lineArr.length(); j++) {
+                                lines.add(lineArr.optString(j, ""));
+                            }
+                            labels.add(lines);
                         }
-                        labels.add(lines);
-                    }
 
-                    String msg = ThermalPrinterEngine.printBatchWithRetry(
-                            ip, port, charset, paperWidthMm, rotate90,
-                            fontSize, fontSizePx, foodNameScale, compactMargin, feedLines, useRaster, useTspl, autoCut, labels, autoRetryCount
-                    );
-                    notifyPrinterCallback(reqId, true, msg);
-                } catch (Exception e) {
-                    notifyPrinterCallback(reqId, false, e.getMessage() != null ? e.getMessage() : e.toString());
-                }
-            })));
+                        final String msg = ThermalPrinterEngine.printBatchWithRetry(
+                                ip, port, charset, paperWidthMm, rotate90,
+                                fontSize, fontSizePx, foodNameScale, compactMargin, feedLines,
+                                useRaster, useTspl, autoCut, labels, autoRetryCount
+                        );
+                        runOnUiThread(() -> notifyJsResult(reqId, true, msg));
+                    } catch (Exception e) {
+                        final String errMsg = e.getMessage() != null ? e.getMessage() : e.toString();
+                        runOnUiThread(() -> notifyJsResult(reqId, false, errMsg));
+                    } finally {
+                        isPrinterBusy.set(false);
+                    }
+                });
+            }));
         }
 
         @JavascriptInterface

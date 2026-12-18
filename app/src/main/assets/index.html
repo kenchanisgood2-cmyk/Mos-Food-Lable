@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>食材標籤打印系統 v1.0.19</title>
+  <title>食材標籤打印系統 v1.0.20</title>
   <style>
     :root {
       --md-primary: #3b5ba9;
@@ -159,7 +159,7 @@
     }
 
     /* =====================================================
-       DEDICATED PHONE MODE UI (v1.0.19 - Zero Clipping, 2-Col)
+       DEDICATED PHONE MODE UI (v1.0.20 - Zero Clipping, 2-Col)
        ===================================================== */
     html.phone-mode-html,
     body.phone-mode {
@@ -276,67 +276,6 @@
     body.phone-mode .grid-2,
     body.phone-mode .grid-3 {
       grid-template-columns: 1fr !important;
-    }
-
-
-    /* v1.0.19 Phone Mode Text Box Alignment & Smooth Scrolling Fixes */
-    body.phone-mode .field-box {
-      width: 100% !important;
-      max-width: 100% !important;
-      margin-top: 10px !important;
-      margin-bottom: 10px !important;
-    }
-    body.phone-mode .field-label {
-      top: -8px !important;
-      left: 10px !important;
-      max-width: calc(100% - 20px) !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-      font-size: 11px !important;
-      line-height: 1.2 !important;
-    }
-    body.phone-mode .input-wrap {
-      width: 100% !important;
-      min-width: 0 !important;
-      padding: 2px 8px !important;
-      overflow: hidden !important;
-    }
-    body.phone-mode .input-wrap input,
-    body.phone-mode .input-wrap select {
-      min-width: 0 !important;
-      width: 100% !important;
-      font-size: 14px !important;
-      padding: 9px 4px !important;
-    }
-    body.phone-mode .ing-tile {
-      box-shadow: none !important;
-      transition: background 0.1s ease !important;
-      transform: none !important;
-      overflow-wrap: anywhere !important;
-      word-break: break-word !important;
-    }
-    body.phone-mode .ing-tile:hover {
-      transform: none !important;
-      box-shadow: none !important;
-    }
-    body.phone-mode .tile-name-zh,
-    body.phone-mode .tile-name-en {
-      overflow-wrap: anywhere !important;
-      word-break: break-word !important;
-    }
-    body.phone-mode .card {
-      box-shadow: none !important;
-      border-radius: 12px !important;
-      overflow: hidden !important;
-    }
-    body.phone-mode .switch-row > div {
-      min-width: 0 !important;
-      flex: 1 1 65% !important;
-    }
-    body.phone-mode .diag-box {
-      font-size: 12.5px !important;
-      line-height: 1.45 !important;
     }
 
     /* Print Tab Two-Column POS Layout: Left Wide Grid, Right Sticky Preview */
@@ -1445,8 +1384,8 @@
       <!-- Left: Search + Maker + Categories + POS Grid Cards -->
       <div>
         <div class="section-title">
-          <span>食材標籤打印系統 <span class="badge" style="vertical-align:middle; font-size:12.5px;">v1.0.19</span></span>
-          <span id="topSyncBadge" class="sync-pill">v1.0.19・本機資料庫（32 款）</span>
+          <span>食材標籤打印系統 <span class="badge" style="vertical-align:middle; font-size:12.5px;">v1.0.20</span></span>
+          <span id="topSyncBadge" class="sync-pill">v1.0.20・本機資料庫（32 款）</span>
         </div>
 
         <!-- Phone Mode Compact Printer & Sync Bar (visible only in 手機版本) -->
@@ -4407,11 +4346,7 @@ function renderSettingsUI() {
     </span>`
   ).join('');
 
-  const gasPre = document.getElementById('gasCodePre');
-  if (gasPre && !gasPre.dataset.ready) {
-    gasPre.textContent = GAS_CODE_TEMPLATE;
-    gasPre.dataset.ready = '1';
-  }
+  document.getElementById('gasCodePre').textContent = GAS_CODE_TEMPLATE;
   updateSyncBadges();
 }
 
@@ -4887,12 +4822,12 @@ function exportCsvTemplate() {
   state.ingredients.forEach(it => {
     rows.push(keys.map(k => `"${String(it[k] ?? '').replace(/"/g, '""')}"`).join(','));
   });
-  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v1.0.19.csv', 'text/csv;charset=utf-8;');
+  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v1.0.20.csv', 'text/csv;charset=utf-8;');
   showToast('已匯出含「一鍵列印分類」的 CSV 範本檔');
 }
 
 function exportJsonBackup() {
-  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v1.0.19.json', 'application/json');
+  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v1.0.20.json', 'application/json');
   showToast('已匯出 JSON 備份檔');
 }
 
