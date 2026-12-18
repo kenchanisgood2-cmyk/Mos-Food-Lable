@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>食材標籤打印系統 v1.0.15</title>
+  <title>食材標籤打印系統 v1.0.17</title>
   <style>
     :root {
       --md-primary: #3b5ba9;
@@ -11,7 +11,7 @@
       --md-primary-container: #dbe2ff;
       --md-on-primary-container: #001849;
       --md-teal: #0f766e;
-      --md-teal-dark: #115e59;
+      --md-teal-dark: #117e59;
       --md-accent-bg: #e6f7f5;
       --md-surface: #f2f6fc;
       --md-surface-card: #ffffff;
@@ -158,16 +158,124 @@
       color: var(--md-on-primary-container);
     }
 
-    /* Phone Mode Layout Overrides (hides preview & desk simulator) */
+    /* =====================================================
+       DEDICATED PHONE MODE UI (Replaces old squeezed layout)
+       ===================================================== */
+    body.phone-mode {
+      overflow-x: hidden;
+      padding-bottom: 84px;
+    }
+    body.phone-mode .container {
+      padding: 8px 10px 28px !important;
+      max-width: 100% !important;
+    }
     body.phone-mode .print-grid {
       grid-template-columns: 1fr !important;
+      gap: 10px !important;
     }
     body.phone-mode #rightPreviewCol,
-    body.phone-mode #deskSimulatorSection {
+    body.phone-mode #deskSimulatorSection,
+    body.phone-mode .grid-header-bar {
       display: none !important;
     }
+    body.phone-mode .quick-group-card {
+      padding: 10px 12px !important;
+      margin-bottom: 8px !important;
+      border-radius: 12px !important;
+    }
+    body.phone-mode .quick-group-title span:last-child {
+      display: none !important; /* Hide verbose subtitle on small phone */
+    }
+    body.phone-mode .group-print-btn {
+      padding: 7px 11px !important;
+      font-size: 13px !important;
+    }
+    body.phone-mode .section-title {
+      font-size: 16.5px !important;
+      margin-bottom: 8px !important;
+    }
+    body.phone-mode .pos-toolbar {
+      grid-template-columns: 1fr !important;
+      gap: 8px !important;
+      margin-bottom: 8px !important;
+    }
+    body.phone-mode .chip-scroll {
+      padding-bottom: 4px !important;
+      margin-bottom: 6px !important;
+      -webkit-overflow-scrolling: touch;
+    }
     body.phone-mode .ingredient-grid-shell {
-      max-height: none;
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+      max-height: none !important;
+      overflow-y: visible !important;
+    }
+    body.phone-mode .ingredient-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+    body.phone-mode .ing-tile {
+      min-height: 86px !important;
+      padding: 12px 10px !important;
+      border-radius: 12px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      box-shadow: 0 1px 4px rgba(20, 35, 75, 0.06) !important;
+      justify-content: center !important;
+    }
+    body.phone-mode .tile-top {
+      align-items: flex-start !important;
+      gap: 4px !important;
+    }
+    body.phone-mode .tile-name-zh {
+      font-size: 15.5px !important;
+      line-height: 1.25 !important;
+    }
+    body.phone-mode .tile-name-en {
+      font-size: 11px !important;
+      line-height: 1.2 !important;
+      margin-top: 2px !important;
+    }
+    body.phone-mode .tile-tap-hint {
+      display: none !important;
+    }
+    body.phone-mode .tile-middle {
+      margin: 6px 0 0 !important;
+      gap: 2px !important;
+    }
+    body.phone-mode .tile-exp-badge {
+      font-size: 11px !important;
+      padding: 2px 6px !important;
+    }
+    body.phone-mode .tile-storage-badge {
+      font-size: 10.5px !important;
+    }
+    /* Hide quantity stepper and ×1 ×2 ×3 ×5 chips in phone mode */
+    body.phone-mode .tile-footer {
+      display: none !important;
+    }
+    body.phone-mode .floating-batch-btn {
+      right: 12px !important;
+      bottom: 12px !important;
+      padding: 11px 16px !important;
+      font-size: 14px !important;
+    }
+    /* Fix overflow on Settings Tab inside Phone Mode */
+    body.phone-mode .card {
+      padding: 14px 12px !important;
+    }
+    body.phone-mode .card h2 {
+      font-size: 16px !important;
+    }
+    body.phone-mode .grid-2,
+    body.phone-mode .grid-3 {
+      grid-template-columns: 1fr !important;
+    }
+    body.phone-mode .switch-row {
+      flex-wrap: wrap !important;
     }
 
     /* Print Tab Two-Column POS Layout: Left Wide Grid, Right Sticky Preview */
@@ -470,7 +578,7 @@
     .tile-name-zh {
       font-size: 17px;
       font-weight: 800;
-      color: #115827;
+      color: #117827;
       line-height: 1.25;
       word-break: break-word;
     }
@@ -725,7 +833,7 @@
     .preview-line-title {
       font-size: 16.5px;
       font-weight: 700;
-      color: #115;
+      color: #117;
       word-break: break-word;
     }
     .preview-line {
@@ -1276,8 +1384,8 @@
       <!-- Left: Search + Maker + Categories + POS Grid Cards -->
       <div>
         <div class="section-title">
-          <span>食材標籤打印系統 <span class="badge" style="vertical-align:middle; font-size:12.5px;">v1.0.15</span></span>
-          <span id="topSyncBadge" class="sync-pill">v1.0.15・本機資料庫（32 款）</span>
+          <span>食材標籤打印系統 <span class="badge" style="vertical-align:middle; font-size:12.5px;">v1.0.17</span></span>
+          <span id="topSyncBadge" class="sync-pill">v1.0.17・本機資料庫（32 款）</span>
         </div>
 
         <!-- Phone Mode Compact Printer & Sync Bar (visible only in 手機版本) -->
@@ -1442,7 +1550,7 @@
         </button>
         <button type="button" class="chip" id="devBtnPhone" onclick="setDeviceMode('phone')" style="padding:14px 14px; text-align:left; white-space:normal; line-height:1.45; border-radius:12px;">
           <div style="font-size:15px; font-weight:800;">📱 手機版本（精簡單欄極速版）</div>
-          <div style="font-size:12.5px; font-weight:500; opacity:0.85; margin-top:3px;">刪除預覽區塊與木紋桌面模擬區，方格全寬顯示、一按直接出單</div>
+          <div style="font-size:12.5px; font-weight:500; opacity:0.85; margin-top:3px;">每列 2 格顯示，隱藏數量選擇、×1×2×3×5、預覽與模擬區，一按直接出單</div>
         </button>
       </div>
     </div>
@@ -2079,7 +2187,7 @@
       </div>
 
       <div class="sub-heading" style="margin-top:14px;"><span>臨時標籤即時預覽</span></div>
-      <div class="preview-card" style="min-height:116px; margin-bottom:0;">
+      <div class="preview-card" style="min-height:117px; margin-bottom:0;">
         <div class="preview-line-title" id="clPvFood" style="font-size:18px;">食材：（請輸入名稱）</div>
         <div class="preview-line" id="clPvMaker">製作人：ken</div>
         <div class="preview-line" id="clPvMade">製作：16-12 18:10</div>
@@ -2361,13 +2469,13 @@ const DEFAULT_PWD_HASH = '9818a3c3d4b820b1321f2f7a6451b0980a35df80218ce03264ec57
 function sha256Hex(asciiStr) {
   const utf8 = unescape(encodeURIComponent(asciiStr));
   const K = [
-    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f115f1,0x923f82a4,0xab1c5ed5,
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f117f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
     0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
     0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
     0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
     0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x19a4c117,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
     0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
   ];
   let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
@@ -4171,7 +4279,7 @@ function applyDeviceModeUI() {
   if (btnPhone) btnPhone.classList.toggle('active', isPhone);
   if (badge) {
     badge.textContent = isPhone
-      ? '目前：📱 手機版本（已隱藏預覽與模擬區）'
+      ? '目前：📱 手機版本（極簡 2 欄一按即印）'
       : '目前：📟 iPad版本（完整雙欄 + 預覽 + 模擬區）';
     badge.className = 'sync-pill ' + (isPhone ? 'busy' : 'ok');
   }
@@ -4698,12 +4806,12 @@ function exportCsvTemplate() {
   state.ingredients.forEach(it => {
     rows.push(keys.map(k => `"${String(it[k] ?? '').replace(/"/g, '""')}"`).join(','));
   });
-  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v1.0.15.csv', 'text/csv;charset=utf-8;');
+  downloadFile('\uFEFF' + rows.join('\n'), '食材標籤資料庫_範本_v1.0.17.csv', 'text/csv;charset=utf-8;');
   showToast('已匯出含「一鍵列印分類」的 CSV 範本檔');
 }
 
 function exportJsonBackup() {
-  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v1.0.15.json', 'application/json');
+  downloadFile(JSON.stringify(state, null, 2), '食材標籤系統備份_v1.0.17.json', 'application/json');
   showToast('已匯出 JSON 備份檔');
 }
 
@@ -4937,8 +5045,10 @@ function escapeJs(s) {
 
   // Refresh preview clock & tile expiry display every 15 seconds
   setInterval(() => {
-    renderPreview();
-  }, 15000);
+    if (state.deviceMode !== 'phone') {
+      renderPreview();
+    }
+  }, 30000);
 })();
 </script>
 </body>
